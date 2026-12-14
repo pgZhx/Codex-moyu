@@ -6,6 +6,18 @@ Windows 上的 Codex 桌面摸鱼助手，版本 **0.2.0**。提交 Prompt 后�
 
 仓库：<https://github.com/pgZhx/Codex-moyu>
 
+## 为什么做这个小工具？
+
+Vibe Coding 时，我们常常把 Prompt 发给 Agent，就顺手拿起手机刷一会儿。本来只是想等它干完活，结果 Agent 早已结束，自己却还沉浸在视频里，下一步迟迟没开始，时间就这么溜走了。
+
+所以我们做了 **Codex Moyu**：给等待时的休息配一个“小监工”，替你盯着 Agent 的任务状态。发出 Prompt 后，它会自动唤起专用 Edge 窗口，打开你配置的抖音、小红书、YouTube 等网页；这一轮工作结束后，尝试暂停媒体、最小化娱乐窗口，再把 Codex 桌面端带回前台，让你更容易接着往下做。
+
+想看什么由你配置，什么时候该回来交给任务状态提醒。小监工只监听 Codex 的原生 Hooks 事件，不监控你的手机或个人内容，也不会控制手机里的视频。
+
+![程序员在电脑前轻松看视频，旁边的小监工盯着 Codex 任务进度；Agent 结束后暂停娱乐窗口并回到 Codex](docs/images/codex-moyu-scene.png)
+
+*程序员负责休息，小监工负责盯进度。图为功能示意，实际界面以 Codex 和网站为准；[SVG 源图](docs/images/codex-moyu-scene.svg)可自行编辑。*
+
 ## 环境要求
 
 - Windows 10/11 x64、Microsoft Edge、支持原生 Hooks 的 Codex 桌面端。

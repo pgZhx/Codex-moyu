@@ -14,6 +14,8 @@ export const PUBLIC_FILES = Object.freeze([
   '.gitattributes',
   'package.json',
   'README.md',
+  'docs/images/codex-moyu-scene.png',
+  'docs/images/codex-moyu-scene.svg',
   'install.cmd',
   'uninstall.cmd',
   'review-hooks.cmd',

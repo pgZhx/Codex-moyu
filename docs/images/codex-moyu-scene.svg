@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000" stroke-width="4" role="img" aria-labelledby="title desc">
+  <title id="title">Codex Moyu：摸鱼时，有个小监工替你盯着 Agent</title>
+  <desc id="desc">程序员坐在电脑前轻松看视频，电脑里的 Codex 正在工作。旁边的小监工只观察任务进度，拿着暂停牌。任务结束后，专用 Edge 窗口暂停并最小化，焦点回到 Codex。</desc>
+  <defs>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="180%"><feDropShadow dx="0" dy="12" stdDeviation="15" flood-color="#183a38" flood-opacity=".13"/></filter>
+    <filter id="smallShadow" x="-30%" y="-30%" width="160%" height="180%"><feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#183a38" flood-opacity=".12"/></filter>
+    <linearGradient id="video" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#c6b8f4"/><stop offset="1" stop-color="#77cabb"/></linearGradient>
+    <linearGradient id="screen" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#264646"/><stop offset="1" stop-color="#193735"/></linearGradient>
+    <style>
+      text { font-family: 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', sans-serif; }
+      .ink { fill: #183a38; }
+      .muted { fill: #637775; }
+      .line { stroke: #183a38; stroke-linecap: round; stroke-linejoin: round; }
+      .mono { font-family: Consolas, 'Courier New', monospace; }
+    </style>
+  </defs>
+  <rect width="1600" height="1000" rx="32" fill="#faf7ef"/>
+  <ellipse cx="903" cy="501" rx="569" ry="322" fill="#e6f1e9"/>
+  <circle cx="190" cy="359" r="74" fill="#f8e5d9"/>
+  <circle cx="1440" cy="752" r="35" fill="#eadff3"/>
+  <path d="M108 407v22m-11-11h22M1434 208v20m-10-10h20" stroke="#90b6a9" stroke-width="4" stroke-linecap="round"/>
+
+  <rect x="94" y="55" width="260" height="48" rx="24" fill="#183a38"/>
+  <text x="224" y="88" text-anchor="middle" font-size="27" font-weight="700" fill="#fffdf5">Codex Moyu</text>
+  <text x="94" y="170" class="ink" font-size="49" font-weight="700">你先摸会儿鱼，进度有人盯。</text>
+  <text x="96" y="213" class="muted" font-size="24">等待交给休息，下一步交还给你。</text>
+
+  <g filter="url(#shadow)">
+    <rect x="526" y="272" width="593" height="377" rx="25" fill="#183a38"/>
+    <rect x="542" y="288" width="561" height="342" rx="14" fill="url(#screen)"/>
+  </g>
+  <rect x="542" y="288" width="561" height="61" rx="14" fill="#365856"/>
+  <rect x="542" y="326" width="561" height="23" fill="#365856"/>
+  <text x="566" y="329" font-size="25" font-weight="700" fill="#d7f4e6" class="mono">&gt;_</text>
+  <text x="622" y="330" font-size="30" font-weight="700" fill="#fffdf5">Codex</text>
+  <rect x="922" y="303" width="154" height="32" rx="16" fill="#1f7464"/>
+  <circle cx="944" cy="319" r="5" fill="#a3edbf"/>
+  <text x="1005" y="326" font-size="19" text-anchor="middle" fill="#f0fff5">工作中</text>
+  <text x="579" y="390" class="mono" font-size="22" fill="#d7e9df">agent.run()</text>
+  <rect x="580" y="414" width="237" height="10" rx="5" fill="#82bdb0"/>
+  <rect x="605" y="445" width="165" height="10" rx="5" fill="#729b99"/>
+  <rect x="605" y="477" width="200" height="10" rx="5" fill="#b6caac"/>
+  <rect x="580" y="509" width="181" height="10" rx="5" fill="#729b99"/>
+  <rect x="580" y="555" width="236" height="17" rx="8" fill="#3c5c58"/>
+  <rect x="580" y="555" width="147" height="17" rx="8" fill="#8cddba"/>
+  <text x="580" y="603" fill="#b6cdc0" font-size="18">这一轮任务，还在继续……</text>
+  <path d="M788 649h72l13 82H774z" fill="#829b90"/>
+  <path d="M745 731h153q14 0 14 13v5H731v-5q0-13 14-13z" fill="#446760"/>
+
+  <g filter="url(#shadow)">
+    <rect x="853" y="392" width="315" height="258" rx="21" fill="#fffef9" class="line"/>
+    <path d="M874 393h273q19 0 19 20v31H855v-31q0-20 19-20z" fill="#eaf1ec"/>
+    <circle cx="878" cy="420" r="5" fill="#eb9277"/>
+    <circle cx="896" cy="420" r="5" fill="#ddc986"/>
+    <circle cx="914" cy="420" r="5" fill="#83baa1"/>
+    <text x="1022" y="428" font-size="22" font-weight="700" fill="#24695b">Edge</text>
+    <rect x="870" y="459" width="281" height="136" rx="13" fill="url(#video)"/>
+    <circle cx="1088" cy="485" r="14" fill="#f8e8b6"/>
+    <path d="M870 565l62-54 79 54 58-34 82 45v19H870z" fill="#417e79" opacity=".65"/>
+    <path d="M870 581l89-38 55 39 70-32 67 33v12H870z" fill="#245d61" opacity=".7"/>
+    <circle cx="1010" cy="524" r="31" fill="#fffdf5" opacity=".95"/>
+    <path d="M1002 508l23 16-23 16z" fill="#245e56"/>
+    <text x="1010" y="629" text-anchor="middle" class="ink" font-size="20">抖音 / 小红书 / YouTube</text>
+  </g>
+  <path d="M1174 608q28 33 68 26" fill="none" stroke="#df7d65" stroke-width="4" stroke-dasharray="7 9" stroke-linecap="round"/>
+
+  <ellipse cx="354" cy="831" rx="172" ry="25" fill="#c9d3c8" opacity=".55"/>
+  <rect x="206" y="493" width="126" height="235" rx="37" fill="#6b9399" class="line"/>
+  <path d="M231 520v163" stroke="#a6c3c0" stroke-width="10" stroke-linecap="round"/>
+  <path d="M265 718v96m0-1-72 22m72-22 74 22" fill="none" class="line" stroke-width="9"/>
+  <path d="M295 677q49 26 114 24l26 50-99 36-55-40z" fill="#32485b" class="line"/>
+  <path d="M374 733l66-16 70 82-39 18-68-63z" fill="#32485b" class="line"/>
+  <path d="M480 799l30-13 43 26q14 15-1 19l-65 3-19-13z" fill="#fffdf5" class="line"/>
+  <path d="M308 752l45 7-6 55-51 5z" fill="#32485b" class="line"/>
+  <path d="M293 811l56-5 26 21q12 14-4 16h-81q-16-6 3-32z" fill="#fffdf5" class="line"/>
+  <path d="M310 473l57-8 19 43-64 18z" fill="#eeb08e" class="line"/>
+  <path d="M301 509q35-23 74-11l58 32q23 77-3 163l-128 12q-44-90-1-196z" fill="#afacd9" class="line"/>
+  <path d="M310 514q30 32 67-10" fill="none" class="line"/>
+  <path d="M298 538q-23 49 7 90l83 32 15-29-65-28 20-58" fill="#afacd9" class="line"/>
+  <path d="M388 633l55 21q19 5 17 19-7 10-25 3l-49-18z" fill="#f3bd9d" class="line"/>
+  <path d="M416 545l36 66 74 36-15 29-83-33-46-63" fill="#afacd9" class="line"/>
+  <path d="M519 646l39 12q19 0 23 12-1 14-22 13l-48-10z" fill="#f3bd9d" class="line"/>
+  <ellipse cx="341" cy="413" rx="61" ry="75" fill="#f3bd9d" class="line"/>
+  <path d="M282 413q-28-82 32-99 66-19 97 38l-7 40-30-16-18-21q-23 27-57 23l-7 44z" fill="#263f45" class="line"/>
+  <path d="M393 400l17 23-17 9" fill="#f3bd9d" class="line"/>
+  <path d="M363 399q11-7 20 0" fill="none" class="line"/>
+  <path d="M364 442q15 10 27-2" fill="none" class="line"/>
+  <ellipse cx="353" cy="429" rx="10" ry="6" fill="#e99281" opacity=".65"/>
+  <circle cx="289" cy="420" r="13" fill="#f3bd9d" class="line"/>
+  <path d="M285 419l6 5" fill="none" class="line" stroke-width="3"/>
+  <g transform="rotate(-8 334 287)">
+    <rect x="213" y="248" width="244" height="52" rx="26" fill="#fffefa" stroke="#cfbde8" stroke-width="2"/>
+    <text x="335" y="282" text-anchor="middle" font-size="23" fill="#635881">先休息一小会儿</text>
+  </g>
+
+  <g filter="url(#smallShadow)">
+    <rect x="1204" y="283" width="262" height="58" rx="29" fill="#fffefa" stroke="#87b6a3" stroke-width="2"/>
+    <text x="1335" y="320" text-anchor="middle" font-size="23" font-weight="700" fill="#2c725f">小监工 · 只盯任务进度</text>
+  </g>
+  <path d="M1324 380v-24" fill="none" class="line"/>
+  <circle cx="1324" cy="354" r="10" fill="#f1ac79" class="line"/>
+  <rect x="1227" y="382" width="200" height="132" rx="43" fill="#f3e9c9" class="line" filter="url(#smallShadow)"/>
+  <rect x="1244" y="401" width="166" height="81" rx="27" fill="#254d48"/>
+  <ellipse cx="1281" cy="439" rx="15" ry="19" fill="#b6eac6"/>
+  <ellipse cx="1350" cy="439" rx="15" ry="19" fill="#b6eac6"/>
+  <circle cx="1275" cy="440" r="6" fill="#153936"/>
+  <circle cx="1344" cy="440" r="6" fill="#153936"/>
+  <path d="M1288 466q25 11 43-1" fill="none" stroke="#b6eac6" stroke-width="3" stroke-linecap="round"/>
+  <path d="M1219 430h-10v32h14m208-32h10v32h-10" fill="#8eb6a2" class="line"/>
+  <path d="M1244 516h167l-12 145q-64 30-142 0z" fill="#f3e9c9" class="line"/>
+  <rect x="1280" y="543" width="93" height="56" rx="13" fill="#79bda5"/>
+  <path d="M1296 571h13l8-13 12 28 10-15h18" fill="none" stroke="#f9fff9" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M1250 541l-45-35-35-94" fill="none" class="line" stroke-width="18"/>
+  <path d="M1250 541l-45-35-35-94" fill="none" stroke="#f3e9c9" stroke-width="11" stroke-linecap="round"/>
+  <path d="M1388 540l48 44-20 39" fill="none" class="line" stroke-width="18"/>
+  <path d="M1388 540l48 44-20 39" fill="none" stroke="#f3e9c9" stroke-width="11" stroke-linecap="round"/>
+  <path d="M1284 673l-9 60m81-60 8 60" fill="none" class="line" stroke-width="15"/>
+  <path d="M1246 733h46m52 0h47" class="line" stroke-width="15"/>
+  <path d="M1414 628v86" class="line" stroke-width="9"/>
+  <circle cx="1414" cy="617" r="47" fill="#e8896f" class="line"/>
+  <rect x="1398" y="596" width="11" height="42" rx="3" fill="#fff9ed"/>
+  <rect x="1420" y="596" width="11" height="42" rx="3" fill="#fff9ed"/>
+  <path d="M1170 412l-20-25" class="line" stroke-width="12"/>
+  <circle cx="1133" cy="360" r="35" fill="#c9e8d7" fill-opacity=".8" class="line"/>
+  <path d="M1120 360l10 10 17-24" fill="none" stroke="#287962" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M1067 318q114-12 146 61" fill="none" stroke="#4b9b80" stroke-width="3" stroke-dasharray="6 8"/>
+  <path d="M1202 367l12 13 4-19" fill="none" stroke="#4b9b80" stroke-width="3" stroke-linejoin="round"/>
+
+  <g filter="url(#smallShadow)">
+    <path d="M1106 176h350q19 0 19 19v52q0 19-19 19h-47l-17 23-9-23h-277q-19 0-19-19v-52q0-19 19-19z" fill="#fffefa" stroke="#dfb9a4" stroke-width="2"/>
+    <text x="1282" y="214" text-anchor="middle" font-size="24" font-weight="700" fill="#9d5f46">Agent 一停，摸鱼也停。</text>
+    <text x="1282" y="246" text-anchor="middle" font-size="21" class="muted">该回 Codex 继续啦！</text>
+  </g>
+
+  <rect x="123" y="749" width="1360" height="34" rx="12" fill="#d8b98e" class="line"/>
+  <path d="M183 783v63m1224-63v63" stroke="#7e6650" stroke-width="17" stroke-linecap="round"/>
+  <rect x="538" y="713" width="217" height="24" rx="9" fill="#dce2d9" stroke="#607b70" stroke-width="3"/>
+  <path d="M558 721h170m-156 8h142" stroke="#8ea396" stroke-width="3" stroke-dasharray="9 6"/>
+  <path d="M781 717q22-18 40 2v18h-40z" fill="#f9fbef" stroke="#607b70" stroke-width="3"/>
+  <path d="M801 716v10" stroke="#607b70" stroke-width="2"/>
+  <g transform="rotate(-8 231 719)">
+    <rect x="192" y="700" width="81" height="36" rx="9" fill="#45616a" stroke="#183a38" stroke-width="3"/>
+    <circle cx="206" cy="712" r="4" fill="#97b5b4"/>
+  </g>
+
+  <g>
+    <rect x="93" y="875" width="292" height="77" rx="18" fill="#fffefa" stroke="#d9e1d5" stroke-width="2"/>
+    <text x="239" y="907" text-anchor="middle" class="ink" font-size="24" font-weight="700">发出 Prompt</text>
+    <text x="239" y="935" text-anchor="middle" class="muted" font-size="18">Codex 开始工作</text>
+    <path d="M399 914h35m-11-10 11 10-11 10" fill="none" stroke="#4b9b80" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="449" y="875" width="353" height="77" rx="18" fill="#e4f2e9" stroke="#bedbcb" stroke-width="2"/>
+    <text x="625" y="907" text-anchor="middle" class="ink" font-size="24" font-weight="700">Edge 自动打开</text>
+    <text x="625" y="935" text-anchor="middle" class="muted" font-size="18">看你自己配置的视频网站</text>
+    <path d="M819 914h35m-11-10 11 10-11 10" fill="none" stroke="#4b9b80" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="871" y="875" width="637" height="77" rx="18" fill="#f8e4d9" stroke="#ebcabc" stroke-width="2"/>
+    <text x="1189" y="907" text-anchor="middle" class="ink" font-size="24" font-weight="700">Agent 这一轮结束</text>
+    <text x="1189" y="935" text-anchor="middle" fill="#97624d" font-size="21">暂停媒体 · 最小化窗口 · 回到 Codex</text>
+  </g>
+  <text x="800" y="985" text-anchor="middle" class="muted" font-size="16">功能示意图 · 小监工代表原生 Hooks 事件监听，不监控手机或个人内容</text>
+</svg>

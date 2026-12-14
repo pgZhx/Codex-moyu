@@ -13,7 +13,8 @@ const execFileAsync = promisify(execFile);
 const windowsOnly = { skip: process.platform !== 'win32' };
 const CANARY = 'PRIVATE_PACKAGE_CANARY_8e3a1bc2';
 const EXPECTED_FILES = [
-  '.gitignore', '.gitattributes', 'package.json', 'README.md', 'install.cmd', 'uninstall.cmd',
+  '.gitignore', '.gitattributes', 'package.json', 'README.md',
+  'docs/images/codex-moyu-scene.png', 'docs/images/codex-moyu-scene.svg', 'install.cmd', 'uninstall.cmd',
   'review-hooks.cmd', 'check.cmd', 'bin/hook.mjs', 'bin/moyu.mjs',
   'bin/portable.mjs', 'src/browser.mjs', 'src/config.mjs', 'src/controller.mjs',
   'src/installer.mjs', 'src/local.mjs', 'src/state.mjs', 'src/windows.mjs',
@@ -87,12 +88,27 @@ async function tryLink(t, target, link, type) {
   }
 }
 
-test('public whitelist is exact, immutable, and excludes private config and binaries', () => {
+test('public whitelist is exact, immutable, and excludes private config and executables', () => {
   assert.deepEqual([...PUBLIC_FILES], EXPECTED_FILES);
   assert.ok(Object.isFrozen(PUBLIC_FILES));
   assert.equal(new Set(PUBLIC_FILES).size, PUBLIC_FILES.length);
   assert.ok(!PUBLIC_FILES.includes('moyu.config.json'));
   assert.ok(PUBLIC_FILES.every(name => !name.endsWith('.exe')));
+});
+
+test('README illustration is valid, self-contained and included in portable packages', async () => {
+  const pngName = 'docs/images/codex-moyu-scene.png';
+  const svgName = 'docs/images/codex-moyu-scene.svg';
+  const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
+  const png = await readFile(new URL(`../${pngName}`, import.meta.url));
+  const svg = await readFile(new URL(`../${svgName}`, import.meta.url), 'utf8');
+  assert.ok(readme.includes(`](${pngName})`));
+  assert.ok(readme.includes(`](${svgName})`));
+  assert.ok(PUBLIC_FILES.includes(pngName));
+  assert.ok(PUBLIC_FILES.includes(svgName));
+  assert.deepEqual(png.subarray(0, 8), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  assert.match(svg, /<svg\b/);
+  assert.doesNotMatch(svg, /<script\b|<foreignObject\b|\bon(?:load|click)\s*=|(?:href|src)\s*=\s*["']https?:/i);
 });
 
 test('importing the pack script does not build or print anything', async t => {
