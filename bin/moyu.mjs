@@ -65,7 +65,6 @@ try {
     output('请在 Codex 中审核并信任新 Hooks；重启桌面端后发送测试 Prompt。不会自动批准权限或修改信任设置。');
   } else if (command === 'uninstall') {
     output(await uninstall());
-    await request('/shutdown', {}).catch(() => {});
   } else if (command === 'start') {
     output(await ensureController());
   } else if (command === 'status') {

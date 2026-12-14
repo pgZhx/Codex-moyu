@@ -3,6 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { ROOT, DATA_DIR, CONFIG_PATH, EVENTS, atomicJson, loadConfig, readJson } from './config.mjs';
+import { shutdownController } from './local.mjs';
 
 const manifestFile = path.join(DATA_DIR, 'installation.json');
 const codexHome = () => process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
@@ -73,6 +74,7 @@ export async function install(mode) {
   const command = hookCommand();
   const merged = mergeHooks(document, command, previous.commands);
   const config = await loadConfig();
+  await shutdownController();
   await writeHookLauncher();
   const saved = await backup(file);
   await atomicJson(file, merged);
@@ -83,13 +85,14 @@ export async function install(mode) {
 
 export async function uninstall() {
   const previous = await existing(manifestFile, null);
-  if (!previous) return { removed: false, reason: '未找到本工具的安装记录' };
+  if (!previous) return { removed: false, reason: '未找到安装记录，未改动现有 Hooks', controllerStopped: await shutdownController(), profilePreserved: true };
   const document = await existing(previous.hooksFile, {});
   const merged = removeOwnedHooks(document, previous.commands);
   const saved = await backup(previous.hooksFile);
   await atomicJson(previous.hooksFile, merged);
   await atomicJson(manifestFile, { ...previous, commands: [], mode: 'uninstalled' });
-  return { removed: true, backup: saved, profilePreserved: true };
+  const controllerStopped = await shutdownController();
+  return { removed: true, backup: saved, profilePreserved: true, controllerStopped };
 }
 
 export async function installationStatus() {

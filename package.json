@@ -1,6 +1,6 @@
 {
   "name": "codex-moyu",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Local-only Codex desktop hooks and isolated Edge entertainment windows for Windows.",
@@ -17,6 +17,8 @@
     "stop": "node bin/moyu.mjs stop",
     "smoke": "node test/browser-smoke.mjs",
     "smoke-controller": "node test/controller-smoke.mjs",
-    "smoke-site": "node test/site-smoke.mjs"
+    "smoke-site": "node test/site-smoke.mjs",
+    "portable-check": "node bin/portable.mjs check",
+    "pack": "node scripts/package.mjs"
   }
 }
