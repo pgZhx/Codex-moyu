@@ -14,8 +14,8 @@ const windowsOnly = { skip: process.platform !== 'win32' };
 const CANARY = 'PRIVATE_PACKAGE_CANARY_8e3a1bc2';
 const EXPECTED_FILES = [
   '.gitignore', '.gitattributes', 'package.json', 'README.md',
-  'docs/images/codex-moyu-scene.png', 'docs/images/codex-moyu-scene.svg', 'install.cmd', 'uninstall.cmd',
-  'review-hooks.cmd', 'check.cmd', 'bin/hook.mjs', 'bin/moyu.mjs',
+  'docs/images/codex-moyu-scene.png', 'install.cmd', 'uninstall.cmd',
+  'review-hooks.cmd', 'check.cmd', 'control.cmd', 'bin/panel.mjs', 'src/panel.mjs', 'src/switch.mjs', 'scripts/ControlPanel.cs', 'test/switch.test.mjs', 'bin/hook.mjs', 'bin/moyu.mjs',
   'bin/portable.mjs', 'src/browser.mjs', 'src/config.mjs', 'src/controller.mjs',
   'src/installer.mjs', 'src/local.mjs', 'src/state.mjs', 'src/windows.mjs',
   'src/portable.mjs', 'scripts/WindowHelper.cs', 'scripts/portable.cmd',
@@ -98,17 +98,11 @@ test('public whitelist is exact, immutable, and excludes private config and exec
 
 test('README illustration is valid, self-contained and included in portable packages', async () => {
   const pngName = 'docs/images/codex-moyu-scene.png';
-  const svgName = 'docs/images/codex-moyu-scene.svg';
   const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
   const png = await readFile(new URL(`../${pngName}`, import.meta.url));
-  const svg = await readFile(new URL(`../${svgName}`, import.meta.url), 'utf8');
   assert.ok(readme.includes(`](${pngName})`));
-  assert.ok(readme.includes(`](${svgName})`));
   assert.ok(PUBLIC_FILES.includes(pngName));
-  assert.ok(PUBLIC_FILES.includes(svgName));
   assert.deepEqual(png.subarray(0, 8), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
-  assert.match(svg, /<svg\b/);
-  assert.doesNotMatch(svg, /<script\b|<foreignObject\b|\bon(?:load|click)\s*=|(?:href|src)\s*=\s*["']https?:/i);
 });
 
 test('importing the pack script does not build or print anything', async t => {
@@ -187,7 +181,7 @@ test('public directory symlinks/junctions cannot escape the root', async t => {
   const link = path.join(root, 'bin');
   await rm(link, { recursive: true });
   if (!await tryLink(t, outside, link, process.platform === 'win32' ? 'junction' : 'dir')) return;
-  await assert.rejects(buildPortable({ root }), /Symbolic links are not allowed: bin\/hook\.mjs/);
+  await assert.rejects(buildPortable({ root }), /Symbolic links are not allowed: bin\//);
   assert.equal(await readFile(path.join(outside, 'hook.mjs'), 'utf8'), CANARY);
 });
 

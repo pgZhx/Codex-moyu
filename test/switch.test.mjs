@@ -1,0 +1,155 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdtemp, mkdir, readFile, writeFile, access, rm } from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import { randomBytes } from 'node:crypto';
+import { ROOT } from '../src/config.mjs';
+import { hookCommand } from '../src/installer.mjs';
+import { createLocalServer } from '../src/local.mjs';
+import { buildPanel } from '../src/panel.mjs';
+
+const original = { enabled: true, hookMode: 'live', sites: [{ name: 'Custom', url: 'https://example.com/watch', enabled: true }], browserPath: '', resumePlayback: false };
+
+async function fixture() {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'moyu-switch-'));
+  const config = path.join(directory, 'config.json');
+  await writeFile(config, JSON.stringify(original));
+  return { directory, config, env: { ...process.env, CODEX_MOYU_CONFIG: config, CODEX_MOYU_DATA_DIR: directory, CODEX_HOME: path.join(directory, 'codex') } };
+}
+
+function run(setup, action, cli = 'panel.mjs') {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [path.join(ROOT, 'bin', cli), action], { env: setup.env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '', stderr = '';
+    const timeout = setTimeout(() => { child.kill(); reject(new Error('switch command timed out')); }, 22000);
+    child.stdout.on('data', data => { stdout += data; });
+    child.stderr.on('data', data => { stderr += data; });
+    child.on('error', error => { clearTimeout(timeout); reject(error); });
+    child.on('close', code => {
+      clearTimeout(timeout);
+      try { resolve({ code, data: JSON.parse(stdout), stdout, stderr }); } catch (error) { reject(error); }
+    });
+  });
+}
+
+async function register(setup, command = hookCommand()) {
+  const home = path.join(setup.directory, 'codex');
+  await mkdir(home);
+  const hooksFile = path.join(home, 'hooks.json');
+  await writeFile(hooksFile, JSON.stringify({ hooks: { Stop: [{ hooks: [{ command, type: 'command' }] }] } }));
+  await writeFile(path.join(setup.directory, 'installation.json'), JSON.stringify({ hooksFile, commands: [command], mode: 'live' }));
+  return hooksFile;
+}
+
+test('native control panel compiles with the system C# compiler', { skip: process.platform !== 'win32' || process.arch !== 'x64' }, async () => {
+  const executable = await buildPanel();
+  assert.match(path.basename(executable), /^ControlPanel-[a-f0-9]{16}\.exe$/);
+  await access(executable);
+});
+
+test('offline switch persists across invocations without launching a controller or changing sites', async () => {
+  const setup = await fixture();
+  try {
+    assert.equal((await run(setup, 'status')).data.enabled, true);
+    const off = await run(setup, 'disable');
+    assert.equal(off.code, 0);
+    assert.equal(off.data.enabled, false);
+    assert.equal(off.data.installed, false);
+    assert.match(off.data.notice, /尚未安装/);
+    assert.deepEqual(JSON.parse(await readFile(setup.config, 'utf8')), { ...original, enabled: false });
+    assert.equal((await run(setup, 'status')).data.enabled, false);
+    assert.equal((await run(setup, 'enable', 'moyu.mjs')).data.enabled, true);
+    await assert.rejects(access(path.join(setup.directory, 'controller.json')), { code: 'ENOENT' });
+    await assert.rejects(access(path.join(setup.directory, 'codex', 'hooks.json')), { code: 'ENOENT' });
+  } finally { await rm(setup.directory, { recursive: true, force: true }); }
+});
+
+test('live switching waits for reload settlement, keeps hooks intact and exposes no credentials', async () => {
+  const setup = await fixture();
+  const hooksFile = await register(setup);
+  const hooksBefore = await readFile(hooksFile);
+  const token = randomBytes(32).toString('hex');
+  let controller = { enabled: true, settled: true, phase: 'working', lastError: null };
+  let reloads = 0;
+  const server = createLocalServer(token, async (method, route) => {
+    if (method === 'GET' && route === '/status') return { ...controller, session: 'DO_NOT_DISPLAY_SESSION', pid: process.pid, browserPort: 1111 };
+    assert.equal(route, '/reload');
+    assert.equal(method, 'POST');
+    const config = JSON.parse(await readFile(setup.config, 'utf8'));
+    controller = { ...controller, enabled: config.enabled, settled: false, phase: 'idle' };
+    reloads++;
+    setTimeout(() => { controller.settled = true; }, 180);
+    return { ok: true };
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  await writeFile(path.join(setup.directory, 'controller.json'), JSON.stringify({ token, port: server.address().port, pid: process.pid }));
+  try {
+    const before = await run(setup, 'status');
+    assert.equal(before.data.phase, 'working');
+    assert.equal(before.data.installed, true);
+    const disabled = await run(setup, 'disable');
+    assert.equal(disabled.data.enabled, false);
+    assert.equal(controller.settled, true);
+    assert.match(disabled.data.notice, /已暂停并收起/);
+    const enabled = await run(setup, 'enable');
+    assert.equal(enabled.data.enabled, true);
+    assert.match(enabled.data.notice, /下一次提交 Prompt/);
+    assert.equal(reloads, 2);
+    assert.deepEqual(await readFile(hooksFile), hooksBefore);
+    assert.deepEqual(JSON.parse(await readFile(setup.config, 'utf8')), original);
+    for (const result of [before, disabled, enabled]) {
+      assert.ok(!result.stdout.includes(token));
+      assert.ok(!result.stdout.includes('DO_NOT_DISPLAY_SESSION'));
+      assert.equal(result.data.browserPort, undefined);
+      assert.equal(result.data.pid, undefined);
+    }
+  } finally {
+    server.closeAllConnections(); await new Promise(resolve => server.close(resolve));
+    await rm(setup.directory, { recursive: true, force: true });
+  }
+});
+
+test('probe mode remains probe and a different installed copy cannot be silently toggled', async () => {
+  const setup = await fixture();
+  try {
+    await writeFile(setup.config, JSON.stringify({ ...original, hookMode: 'probe' }));
+    const disabled = await run(setup, 'disable');
+    assert.equal(disabled.data.mode, 'probe');
+    assert.match(disabled.data.notice, /诊断模式/);
+    await register(setup, 'cmd.exe /d /c "C:\\OtherMoyu\\.local\\hook.cmd"');
+    const before = await readFile(setup.config);
+    const enabled = await run(setup, 'enable');
+    assert.equal(enabled.code, 1);
+    assert.match(enabled.data.error, /不是当前安装副本/);
+    assert.deepEqual(await readFile(setup.config), before);
+  } finally { await rm(setup.directory, { recursive: true, force: true }); }
+});
+
+test('unreachable controller is a visible warning, not a claimed media pause', async () => {
+  const setup = await fixture();
+  const server = createLocalServer('unused', async () => ({}));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const port = server.address().port;
+  await new Promise(resolve => server.close(resolve));
+  try {
+    await writeFile(path.join(setup.directory, 'controller.json'), JSON.stringify({ token: randomBytes(32).toString('hex'), port, pid: process.pid }));
+    const disabled = await run(setup, 'disable');
+    assert.equal(disabled.data.enabled, false);
+    assert.match(disabled.data.notice, /无法通知后台/);
+    assert.ok(!disabled.data.notice.includes('已暂停并收起'));
+    const status = await run(setup, 'status');
+    assert.match(status.data.notice, /无法连接后台/);
+  } finally { await rm(setup.directory, { recursive: true, force: true }); }
+});
+
+test('invalid config and invalid bridge commands fail without overwriting configuration', async () => {
+  const setup = await fixture();
+  try {
+    await writeFile(setup.config, '{invalid');
+    assert.equal((await run(setup, 'enable')).code, 1);
+    assert.equal(await readFile(setup.config, 'utf8'), '{invalid');
+    assert.equal((await run(setup, 'install')).code, 1);
+  } finally { await rm(setup.directory, { recursive: true, force: true }); }
+});

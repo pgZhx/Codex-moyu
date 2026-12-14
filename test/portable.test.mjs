@@ -11,7 +11,7 @@ import { ROOT } from '../src/config.mjs';
 
 const runtimeFiles = [
   'install.cmd', 'uninstall.cmd', 'check.cmd', 'review-hooks.cmd', 'scripts/portable.cmd', 'scripts/WindowHelper.cs',
-  'bin/portable.mjs', 'bin/moyu.mjs', 'bin/hook.mjs',
+  'bin/portable.mjs', 'bin/moyu.mjs', 'bin/hook.mjs', 'bin/panel.mjs', 'control.cmd', 'scripts/ControlPanel.cs', 'src/panel.mjs', 'src/switch.mjs',
   'src/portable.mjs', 'src/config.mjs', 'src/installer.mjs', 'src/local.mjs', 'src/browser.mjs', 'src/windows.mjs', 'src/state.mjs', 'src/controller.mjs',
 ];
 const defaultConfig = { enabled: true, sites: [{ name: '抖音', url: 'https://www.douyin.com/', enabled: true }], browserPath: '', resumePlayback: true, hookMode: 'probe' };

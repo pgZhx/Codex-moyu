@@ -17,6 +17,7 @@ if not defined MOYU_NODE (
 )
 "%MOYU_NODE%" "%~dp0..\bin\portable.mjs" %*
 set "MOYU_RESULT=%ERRORLEVEL%"
+if /i "%~1"=="control" if "%MOYU_RESULT%"=="0" exit /b 0
 echo.
 pause
 exit /b %MOYU_RESULT%

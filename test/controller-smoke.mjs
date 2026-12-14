@@ -48,6 +48,18 @@ function hook(event, turn, session = 'local-smoke') {
   });
 }
 
+function switchMode(action) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [path.join(ROOT, 'bin', 'panel.mjs'), action], { env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '';
+    child.stdout.on('data', chunk => { stdout += chunk; });
+    child.on('error', reject);
+    child.on('close', code => {
+      try { assert.equal(code, 0); resolve(JSON.parse(stdout)); } catch (error) { reject(error); }
+    });
+  });
+}
+
 async function evaluate(expression) {
   return (await cdp.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, sessionId)).result.value;
 }
@@ -79,7 +91,19 @@ try {
   targetId = await waitFor(async () => (await cdp.send('Target.getTargets')).targetInfos.find(target => target.url === url)?.targetId, 'controlled page');
   sessionId = (await cdp.send('Target.attachToTarget', { targetId, flatten: true })).sessionId;
   await waitFor(() => evaluate('Boolean(document.getElementById("media") && !media.paused)'), 'first playback');
-  await hook('Stop', 'one');
+  const disabled = await switchMode('disable');
+  assert.equal(disabled.enabled, false);
+  await paused('switch disables playback immediately');
+  await hook('UserPromptSubmit', 'disabled-turn');
+  assert.equal((await control('/status')).enabled, false);
+  await paused('disabled prompts stay hidden');
+  const enabled = await switchMode('enable');
+  assert.equal(enabled.enabled, true);
+  await paused('enabling does not reopen until next prompt');
+  await waitFor(async () => (await windows('Inspect', codex)).isForeground, 'Codex foreground before resumed turn');
+  await hook('UserPromptSubmit', 'one-resumed');
+  await waitFor(() => evaluate('!media.paused'), 'next prompt resumes playback after enabling');
+  await hook('Stop', 'one-resumed');
   await paused('stop cleanup');
   await waitFor(async () => (await windows('Inspect', codex)).isForeground, 'Codex foreground after Stop');
   await hook('UserPromptSubmit', 'two');
@@ -103,7 +127,7 @@ try {
   assert.equal(status.lastError, null);
   const binding = await windows('InspectPort', { port: JSON.parse(await readFile(path.join(directory, 'controller.json'), 'utf8')).port });
   assert.equal(binding.ok, true);
-  const result = { coldStartShortTurn: true, submitStop: true, approval: true, interruption: true, foreignSessionIgnored: true, shortTurn: true, redactedLogs: true, controllerBindings: binding.addresses, lastError: status.lastError };
+  const result = { coldStartShortTurn: true, submitStop: true, switchPausesImmediately: true, disabledPromptsStayHidden: true, enableWaitsForNextPrompt: true, approval: true, interruption: true, foreignSessionIgnored: true, shortTurn: true, redactedLogs: true, controllerBindings: binding.addresses, lastError: status.lastError };
   await writeFile(path.join(directory, 'result.json'), JSON.stringify(result, null, 2));
   console.log(JSON.stringify(result, null, 2));
 } finally {

@@ -100,5 +100,5 @@ export async function installationStatus() {
   if (!previous) return { installed: false };
   const document = await existing(previous.hooksFile, {});
   const serialized = JSON.stringify(document);
-  return { installed: previous.commands.some(command => serialized.includes(JSON.stringify(command).slice(1, -1))), mode: previous.mode };
+  return { installed: previous.commands.some(command => serialized.includes(JSON.stringify(command).slice(1, -1))), mode: previous.mode, current: previous.commands.includes(hookCommand()) };
 }

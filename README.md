@@ -1,6 +1,6 @@
 # Codex Moyu
 
-Windows 上的 Codex 桌面摸鱼助手，版本 **0.2.0**。提交 Prompt 后，在专用 Edge 窗口打开配置的网站；Codex 完成、请求审批、中断或结束会话时，尝试暂停媒体、收起窗口并切回 Codex。
+Windows 上的 Codex 桌面摸鱼助手，版本 **0.3.0**。提交 Prompt 后，在专用 Edge 窗口打开配置的网站；Codex 完成、请求审批、中断或结束会话时，尝试暂停媒体、收起窗口并切回 Codex。
 
 支持多个网站窗口，最多 8 站。首次 Hooks 信任、网站登录和部分播放器的首次播放需要手动完成，不是完全无人值守工具。
 
@@ -16,7 +16,7 @@ Vibe Coding 时，我们常常把 Prompt 发给 Agent，就顺手拿起手机刷
 
 ![程序员在电脑前轻松看视频，旁边的小监工盯着 Codex 任务进度；Agent 结束后暂停娱乐窗口并回到 Codex](docs/images/codex-moyu-scene.png)
 
-*程序员负责休息，小监工负责盯进度。图为功能示意，实际界面以 Codex 和网站为准；[SVG 源图](docs/images/codex-moyu-scene.svg)可自行编辑。*
+*程序员负责休息，小监工负责盯进度。图为功能示意，实际界面以 Codex 和网站为准。*
 
 ## 环境要求
 
@@ -30,17 +30,17 @@ Vibe Coding 时，我们常常把 Prompt 发给 Agent，就顺手拿起手机刷
 
 ## 便携 ZIP 与校验
 
-在仓库页面下载：[便携 ZIP](releases/codex-moyu-0.2.0-windows-x64.zip) · [SHA256 校验文件](releases/codex-moyu-0.2.0-windows-x64.zip.sha256)。
+在仓库页面下载：[便携 ZIP](releases/codex-moyu-0.3.0-windows-x64.zip) · [SHA256 校验文件](releases/codex-moyu-0.3.0-windows-x64.zip.sha256)。
 
 在 ZIP 所在目录打开 PowerShell：
 
 ```powershell
-Get-FileHash ".\codex-moyu-0.2.0-windows-x64.zip" -Algorithm SHA256
+Get-FileHash ".\codex-moyu-0.3.0-windows-x64.zip" -Algorithm SHA256
 ```
 
 将输出的哈希与 `.sha256` 文件中的值核对；不一致时不要使用。SHA256 用于校验文件完整性，**不是代码签名**。遇到 SmartScreen 提示时先核实来源与文件，不要关闭系统防护。
 
-完整解压后，顶层目录为 `codex-moyu-0.2.0-windows-x64`。把它放在普通的本机可写目录，不要放入只读的 Program Files，也不要直接在 ZIP 内运行脚本。
+完整解压后，顶层目录为 `codex-moyu-0.3.0-windows-x64`。把它放在普通的本机可写目录，不要放入只读的 Program Files，也不要直接在 ZIP 内运行脚本。
 
 路径支持中文和空格；当前安全校验不支持 `& | < > ( ) ^ % ! $`、反引号、双引号等特殊字符。解压路径及所选 Node 路径都应避开这些字符。
 
@@ -74,6 +74,17 @@ Get-FileHash ".\codex-moyu-0.2.0-windows-x64.zip" -Algorithm SHA256
 
 `probe` 仅记录事件，不操作窗口，仍需正常审核 Hooks。可用 `node bin/moyu.mjs logs` 查看记录。验证后重新双击 `install.cmd` 切换到 `live`；如 Codex 再提示审核，按正常流程处理。
 
+## 明显的开启 / 关闭开关
+
+**双击解压目录里的 `control.cmd`**，打开本机开关面板。大按钮直接显示当前是“已开启”还是“已关闭”，不用记命令；也可以把这个文件的快捷方式放到桌面，方便随时打开。
+
+- **关闭摸鱼联动**：保存关闭状态，通知正在运行的控制器暂停媒体、收起专用娱乐窗口；以后发 Prompt 不再自动弹出。
+- **开启摸鱼联动**：从下一次提交 Prompt 生效，不会立刻打开视频，也不会恢复已经结束的旧回合。
+- **关掉面板不等于关闭联动**：设置会保存在本机配置中，重新打开面板仍显示原来的状态。
+- 面板会提示未安装 Hooks、诊断模式、控制器无法连接等情况；如果无法确认后台已暂停，会明确提示你手动检查，不会假报成功。
+
+开关不会更改网站列表、删除登录数据、自动信任 Hooks 或修改 Codex 的权限模式。只有本机原生窗口，不新增网页端口，也不涉及局域网设备。
+
 ## 日常使用与网站配置
 
 网站配置保存在**解压目录的 `moyu.config.json`**，默认抖音 `https://www.douyin.com/`。可编辑其中的 `sites`，换成自己填写的小红书、YouTube 等完整 HTTP(S) 网址；最多配置 8 站，不接受带用户名、密码的网址。
@@ -96,6 +107,7 @@ node bin/moyu.mjs reload
 
 | 命令 | 用途 |
 | --- | --- |
+| `npm run control` | 打开开启/关闭面板，与双击 `control.cmd` 相同 |
 | `npm run pause` | 暂停媒体、收起专用窗口并尝试切回 Codex；也可用 `node bin/moyu.mjs pause` |
 | `node bin/moyu.mjs disable` | 停用联动并暂停窗口 |
 | `node bin/moyu.mjs enable` | 重新启用，下一次新回合生效 |

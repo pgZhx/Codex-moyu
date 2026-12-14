@@ -3,6 +3,7 @@ import { ensureController, request, recentEvents } from '../src/local.mjs';
 import { install, uninstall, installationStatus } from '../src/installer.mjs';
 import { findEdge } from '../src/browser.mjs';
 import { windows } from '../src/windows.mjs';
+import { setEnabled } from '../src/switch.mjs';
 
 const [command = 'help', ...args] = process.argv.slice(2);
 const output = value => console.log(typeof value === 'string' ? value : JSON.stringify(value, null, 2));
@@ -25,6 +26,7 @@ try {
 第一版只跟踪一个会话；其它会话在该会话结束前不会触发切换。
 
 日常控制：
+  control.cmd                      打开醒目的本机开启/关闭面板
   node bin/moyu.mjs start           启动本机控制器（Hooks 也会自动启动）
   node bin/moyu.mjs status          查看状态，不显示控制令牌
   node bin/moyu.mjs pause           暂停、收起娱乐窗口并切回 Codex
@@ -74,11 +76,7 @@ try {
   } else if (['pause', 'stop', 'reload'].includes(command)) {
     output(await request(command === 'stop' ? '/shutdown' : `/${command}`, {}));
   } else if (['enable', 'disable'].includes(command)) {
-    const config = await loadConfig();
-    config.enabled = command === 'enable';
-    await atomicJson(CONFIG_PATH, config);
-    await notifyReload();
-    output({ enabled: config.enabled });
+    output(await setEnabled(command === 'enable'));
   } else if (command === 'sites') {
     const config = await loadConfig();
     const action = args[0] || 'list';
