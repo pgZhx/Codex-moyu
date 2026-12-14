@@ -42,7 +42,7 @@ export function mergeHooks(document, command, previousCommands = []) {
   for (const event of EVENTS) {
     result.hooks[event] ??= [];
     result.hooks[event].push({ hooks: [{
-      type: 'command', command, commandWindows: command, async: true,
+      type: 'command', command, commandWindows: command, async: event !== 'SessionEnd',
       timeout: ['Interrupt', 'SessionEnd'].includes(event) ? 3 : 5,
       statusMessage: 'Codex Moyu',
     }] });

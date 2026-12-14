@@ -1,9 +1,13 @@
 {
   "enabled": true,
   "sites": [
-    { "name": "抖音", "url": "https://www.douyin.com/", "enabled": true }
+    {
+      "name": "抖音",
+      "url": "https://www.douyin.com/",
+      "enabled": true
+    }
   ],
   "browserPath": "",
   "resumePlayback": true,
-  "hookMode": "probe"
+  "hookMode": "live"
 }

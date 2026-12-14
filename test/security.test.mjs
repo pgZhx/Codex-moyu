@@ -36,6 +36,7 @@ test('installation merges hooks idempotently and uninstall preserves foreign han
   assert.equal(first.hooks.Stop[0].hooks[0].command, 'existing-tool');
   assert.equal(first.hooks.Interrupt[0].hooks[0].timeout, 3);
   assert.equal(first.hooks.UserPromptSubmit[0].hooks[0].async, true);
+  assert.equal(first.hooks.SessionEnd[0].hooks[0].async, false);
 });
 
 test('installer refuses malformed existing hooks instead of overwriting them', () => {
