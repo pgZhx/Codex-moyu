@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { lstat, mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
@@ -49,28 +50,50 @@ export const PUBLIC_FILES = Object.freeze([
   'test/state.test.mjs',
   'test/package.test.mjs',
   'test/portable.test.mjs',
+  'install-antigravity.cmd',
+  'uninstall-antigravity.cmd',
+  'src/companion.mjs',
+  'src/files.mjs',
+  'src/registration.mjs',
+  'scripts/PanelApps.cs',
+  'scripts/PanelSettings.cs',
+  'scripts/PanelRuntime.cs',
+  'scripts/PanelTheme.xaml',
+  'scripts/PanelArt.xaml',
+  'scripts/ControlPanel.xaml',
+  'test/companion.test.mjs',
+  'test/preferences.test.mjs',
+  'test/antigravity.test.mjs',
+  'test/panel-smoke.mjs',
+  'test/PanelSmoke.cs',
+  'docs/images/control-panel.png',
+  'docs/images/site-settings.png',
+  'docs/images/preferences.png',
+  'CHANGELOG.md',
+  'check.command',
+  'control.command',
+  'install.command',
+  'install-antigravity.command',
+  'uninstall.command',
+  'uninstall-antigravity.command',
+  'scripts/portable.sh',
+  'scripts/MoyuMac.swift',
+  'scripts/MacPanel.html',
+  'src/macos.mjs',
+  'test/mac-check.mjs',
+  'test/macos.test.mjs',
+  'docs/images/mac-panel.png',
+  'fonts/README.md',
+  'fonts/OFL.txt',
+  'fonts/MoyuSerif-Regular.ttf',
+  'fonts/MoyuSerif-Bold.ttf',
+  'scripts/subset-fonts.py',
 ]);
 
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
-// Paths are environment data, never executable PowerShell source.
-const ZIP_COMMAND = String.raw`
-$ErrorActionPreference = 'Stop'
-try {
-  Add-Type -AssemblyName System.IO.Compression.FileSystem
-  [System.IO.Compression.ZipFile]::CreateFromDirectory(
-    $env:CODEX_MOYU_PACKAGE_STAGE,
-    $env:CODEX_MOYU_PACKAGE_ZIP,
-    [System.IO.Compression.CompressionLevel]::Optimal,
-    $false
-  )
-} catch {
-  [Console]::Error.WriteLine('Windows ZIP creation failed.')
-  exit 1
-}
-`;
-
+// PowerShell is used only for independent inspection on Windows.
 const INSPECT_COMMAND = String.raw`
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
@@ -173,7 +196,7 @@ async function checkedDestination(target) {
 }
 
 function requireWindows() {
-  if (process.platform !== 'win32') throw new Error('Portable ZIP packaging requires Windows PowerShell and .NET.');
+  if (process.platform !== 'win32') throw new Error('This ZIP inspector requires Windows PowerShell and .NET.');
 }
 
 async function runPowerShell(command, variables, operation) {
@@ -217,10 +240,55 @@ export async function inspectZip(zipPath, { textFiles = [] } = {}) {
   return { entries: JSON.parse(stdout.replace(/^\uFEFF/, '')) };
 }
 
-export async function buildPortable({ root = DEFAULT_ROOT, outputDir } = {}) {
+// Classic ZIP with Unix file modes works on both platforms, including builds
+// made on Windows. Use zlib's deterministic gzip payload and CRC (Node 22.0+).
+// Our fixed, small, reviewed file list does not require ZIP64 or directory entries.
+function createZip(files) {
+  const records = [], index = [];
+  let offset = 0, size = 0;
+  for (const [relative, bytes] of files) {
+    const name = Buffer.from(relative, 'utf8');
+    const gzip = gzipSync(bytes, { level: 9 });
+    if (gzip[2] !== 8 || gzip[3] !== 0) throw new Error('Unexpected gzip header.');
+    const payload = gzip.subarray(10, -8);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0x800, 6); // UTF-8 names
+    local.writeUInt16LE(8, 8); // raw DEFLATE
+    local.writeUInt16LE(0x21, 12); // deterministic DOS date, 1980-01-01
+    local.writeUInt32LE(gzip.readUInt32LE(gzip.length - 8), 14);
+    local.writeUInt32LE(payload.length, 18);
+    local.writeUInt32LE(bytes.length, 22);
+    local.writeUInt16LE(name.length, 26);
+    records.push(local, name, payload);
+
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50);
+    central.writeUInt16LE(0x0314, 4);
+    local.copy(central, 6, 4);
+    const mode = /\.(command|sh)$/.test(relative) ? 0o100755 : 0o100644;
+    central.writeUInt32LE(mode * 0x10000, 38);
+    central.writeUInt32LE(offset, 42);
+    index.push(central, name);
+    offset += local.length + name.length + payload.length;
+    size += central.length + name.length;
+  }
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50);
+  end.writeUInt16LE(files.size, 8);
+  end.writeUInt16LE(files.size, 10);
+  end.writeUInt32LE(size, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...records, ...index, end]);
+}
+
+export async function buildPortable({ root = DEFAULT_ROOT, outputDir, platform = 'win32', withAnthropic = false } = {}) {
+  if (!['win32', 'darwin'].includes(platform) || typeof withAnthropic !== 'boolean') throw new Error('Invalid build options.');
+  const files = withAnthropic ? [...PUBLIC_FILES, 'fonts/AnthropicSerif.ttf'] : PUBLIC_FILES;
   const sourceRoot = await checkedDirectory(root);
   // Validate the complete whitelist before reading its contents or creating output.
-  for (const relative of PUBLIC_FILES) await checkedPublicFile(sourceRoot, relative);
+  for (const relative of files) await checkedPublicFile(sourceRoot, relative);
   const packageBytes = await readFile(await checkedPublicFile(sourceRoot, 'package.json'));
   let metadata;
   try {
@@ -232,9 +300,9 @@ export async function buildPortable({ root = DEFAULT_ROOT, outputDir } = {}) {
   if (typeof version !== 'string' || version.length > 100 || /[^0-9A-Za-z.+-]/.test(version) || !SEMVER.test(version)) {
     throw new Error('Invalid package.json version: expected a safe semver string (at most 100 characters).');
   }
-  requireWindows();
   const output = await checkedDirectory(outputDir ?? path.join(sourceRoot, 'releases'), true);
-  const packageName = `codex-moyu-${version}-windows-x64`;
+  const target = platform === 'darwin' ? 'macos' : 'windows-x64';
+  const packageName = `codex-moyu-${version}-${target}${withAnthropic ? '-anthropic' : ''}`;
   const zipName = `${packageName}.zip`;
   const zipPath = path.join(output, zipName);
   const sha256Path = `${zipPath}.sha256`;
@@ -244,18 +312,19 @@ export async function buildPortable({ root = DEFAULT_ROOT, outputDir } = {}) {
   // Staging on the output volume keeps the final rename atomic.
   const temporary = await mkdtemp(path.join(output, '.codex-moyu-pack-'));
   try {
-    const staging = path.join(temporary, 'staging');
-    const packageRoot = path.join(staging, packageName);
-    await mkdir(packageRoot, { recursive: true });
+    const entries = new Map();
     const manifest = new Map();
-    for (const relative of PUBLIC_FILES) {
+    const add = (relative, bytes) => {
+      entries.set(packageName + '/' + relative, bytes);
+      manifest.set(relative, sha256(bytes));
+    };
+    for (const relative of files) {
       const source = await checkedPublicFile(sourceRoot, relative);
       const original = relative === 'package.json' ? packageBytes : await readFile(source);
-      const bytes = relative.endsWith('.cmd') ? Buffer.from(original.toString('utf8').replace(/\r?\n/g, '\r\n')) : original;
-      const destination = path.join(packageRoot, ...relative.split('/'));
-      await mkdir(path.dirname(destination), { recursive: true });
-      await writeFile(destination, bytes, { flag: 'wx' });
-      manifest.set(relative, sha256(bytes));
+      let bytes = original;
+      if (relative.endsWith('.cmd')) bytes = Buffer.from(original.toString('utf8').replace(/\r?\n/g, '\r\n'));
+      if (/\.(sh|command|html|swift)$/.test(relative)) bytes = Buffer.from(original.toString('utf8').replace(/\r\n/g, '\n'));
+      add(relative, bytes);
     }
     const cleanConfig = Buffer.from(`${JSON.stringify({
       enabled: true,
@@ -263,18 +332,19 @@ export async function buildPortable({ root = DEFAULT_ROOT, outputDir } = {}) {
       browserPath: '',
       resumePlayback: true,
       hookMode: 'probe',
+      antigravityHookMode: 'probe',
+      openDelaySeconds: 5,
+      maxBreakMinutes: 0,
+      siteMode: 'all',
+      focusMode: 'smart',
     }, null, 2)}\n`, 'utf8');
-    await writeFile(path.join(packageRoot, 'moyu.config.json'), cleanConfig, { flag: 'wx' });
-    manifest.set('moyu.config.json', sha256(cleanConfig));
+    add('moyu.config.json', cleanConfig);
     const manifestText = [...manifest.keys()].sort().map(name => `${manifest.get(name)}  ${name}\n`).join('');
-    await writeFile(path.join(packageRoot, 'MANIFEST.sha256'), manifestText, { flag: 'wx' });
-
+    entries.set(packageName + '/MANIFEST.sha256', Buffer.from(manifestText));
     const temporaryZip = path.join(temporary, 'archive.zip');
-    await runPowerShell(ZIP_COMMAND, {
-      CODEX_MOYU_PACKAGE_STAGE: staging,
-      CODEX_MOYU_PACKAGE_ZIP: temporaryZip,
-    }, 'creation');
-    const digest = sha256(await readFile(temporaryZip));
+    const bytes = createZip(entries);
+    await writeFile(temporaryZip, bytes, { flag: 'wx' });
+    const digest = sha256(bytes);
     const temporaryChecksum = path.join(temporary, 'archive.zip.sha256');
     await writeFile(temporaryChecksum, `${digest}  ${zipName}\n`, { flag: 'wx' });
     // Never unlink an existing release before its replacement is ready.
@@ -293,7 +363,12 @@ export async function buildPortable({ root = DEFAULT_ROOT, outputDir } = {}) {
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   try {
-    const result = await buildPortable();
+    const args = process.argv.slice(2);
+    if (args.some(value => !['--mac', '--with-anthropic'].includes(value))) throw new Error('Expected --mac or --with-anthropic.');
+    const result = await buildPortable({
+      platform: args.includes('--mac') ? 'darwin' : 'win32',
+      withAnthropic: args.includes('--with-anthropic'),
+    });
     console.log(`ZIP: ${result.zipPath}\nSHA256 file: ${result.sha256Path}\nFiles: ${result.fileCount}\nSHA256: ${result.sha256}`);
   } catch (error) {
     console.error(`Packaging failed: ${error.message}`);

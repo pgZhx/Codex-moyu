@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtemp, mkdir, writeFile, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readFile, readdir, rm, cp } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { ROOT } from '../src/config.mjs';
 
 function cli(args, env) {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [path.join(ROOT, 'bin', 'moyu.mjs'), ...args], { env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, [path.join(env.CODEX_HOME, '..', 'bin', 'moyu.mjs'), ...args], { env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     let err = '';
     child.stdout.on('data', chunk => { out += chunk; });
@@ -22,6 +22,8 @@ test('install and uninstall in isolated CODEX_HOME preserve foreign hooks and ma
   const directory = await mkdtemp(path.join(os.tmpdir(), 'moyu-installer-'));
   try {
     const home = path.join(directory, 'codex');
+    // Installation also creates .local/hook.cmd. Never touch the developer's real launcher.
+    for (const dir of ['bin', 'src']) await cp(path.join(ROOT, dir), path.join(directory, dir), { recursive: true });
     const data = path.join(directory, 'data');
     const config = path.join(directory, 'config.json');
     await mkdir(home);

@@ -1,45 +1,59 @@
 import { preflight, reviewHooks, checkRuntime } from '../src/portable.mjs';
-import { install, uninstall } from '../src/installer.mjs';
-import { CONFIG_PATH, DATA_DIR } from '../src/config.mjs';
+import { install, uninstall, installations } from '../src/installer.mjs';
+import { CONFIG_PATH, DATA_DIR, PROVIDER_NAMES } from '../src/config.mjs';
 import { openPanel } from '../src/panel.mjs';
 
 const [action = 'help', ...args] = process.argv.slice(2);
+const ag = args.includes('--antigravity');
+const provider = ag ? 'antigravity' : 'codex';
+const name = PROVIDER_NAMES[provider];
+const mac = process.platform === 'darwin';
+const ext = mac ? '.command' : '.cmd';
+function flags(...allowed) {
+  if (args.some(arg => !allowed.includes(arg)) || new Set(args).size !== args.length) throw new Error('命令参数无效，请查阅 README.md');
+}
+
 try {
   if (action === 'check') {
-    if (args.length) throw new Error('check 不接受额外参数');
-    console.log(JSON.stringify(await preflight(), null, 2));
-    console.log('环境检测通过。没有修改 Codex Hooks、权限模式或 Windows 执行策略。');
+    flags('--antigravity');
+    console.log(JSON.stringify({ ...await preflight(provider), installations: await installations() }, null, 2));
+    console.log(`${name} 环境检测通过。未修改用户级 Hooks 或系统设置。`);
   } else if (action === 'install') {
-    if (args.some(arg => arg !== '--probe') || args.length > 1) throw new Error('用法：install.cmd [--probe]');
-    const environment = await preflight();
-    console.log(`环境检测通过：${environment.codexVersion} / Node ${environment.node}`);
-    const result = await install(args.includes('--probe') ? 'probe' : 'live');
+    flags('--probe', '--antigravity');
+    const environment = await preflight(provider);
+    console.log(`环境检测通过  ${environment.codexVersion || environment.antigravityVersion} / Node ${environment.node}`);
+    const result = await install(args.includes('--probe') ? 'probe' : 'live', provider);
     console.log(JSON.stringify(result, null, 2));
-    console.log('安装完成。下一步双击 review-hooks.cmd，通过 Codex 官方界面审核本工具的 5 个 Hooks。');
-    console.log('不会自动信任 Hooks、批准 Agent 权限、登录网站或设置开机启动。');
-    console.log('审核后在桌面端新建无项目对话测试，发送 Prompt 时保持 Codex 在前台。');
-    console.log('日常开启/关闭：双击 control.cmd，开关状态会保存，关掉面板不会停用联动。');
-    console.log(`配置：${CONFIG_PATH}\n本机数据：${DATA_DIR}\n安装后请勿移动或删除解压目录；换位置前先卸载。`);
+    if (ag) console.log('已登记 Antigravity 的首次模型调用、提问和停止事件。请新建对话测试，必要时重启应用。');
+    else if (mac) console.log('请在 Codex 的 Hooks 设置或 CLI 的 /hooks 审核 Codex Moyu 的 5 个事件，再新建对话。');
+    else console.log('下一步双击 review-hooks.cmd，在 /hooks 审核 Codex Moyu 的 5 个事件，再回到桌面端新建会话。');
+    if (result.mode === 'probe') console.log('当前为诊断模式。确认收到事件后，请重新接入正式模式。');
+    if (!result.enabled) console.log(`保留了原来的关闭状态。准备就绪后，可在 control${ext} 里开启联动。`);
+    console.log(`日常使用请双击 control${ext}。安装后请勿移动或删除解压目录。`);
+    console.log(`配置文件  ${CONFIG_PATH}\n本机数据  ${DATA_DIR}`);
   } else if (action === 'uninstall') {
-    if (args.length) throw new Error('uninstall 不接受额外参数');
+    flags('--antigravity', '--codex');
+    if (args.length > 1) throw new Error('卸载所有应用请不要指定参数');
     checkRuntime();
-    console.log(JSON.stringify(await uninstall(), null, 2));
-    console.log('卸载完成：仅移除本工具注册；其他 Hooks、Codex、Node.js 和 Edge 不会卸载。');
-    console.log(`登录资料、备份和日志保留在：${DATA_DIR}`);
-    console.log('专用 Edge 窗口可能仍在后台，请按需手动关闭。现在可删除本解压目录。');
+    console.log(JSON.stringify(await uninstall(args.length ? provider : 'all'), null, 2));
+    console.log('处理完成。其他工具的 Hooks、Codex、Antigravity、Node.js 和浏览器均保留。');
+    console.log(`登录资料、备份和日志保留在  ${DATA_DIR}`);
+    if (args.length) console.log('如其他桌面应用仍接入本工具，请保留解压目录。');
   } else if (action === 'review') {
-    if (args.length) throw new Error('review 不接受额外参数');
+    flags();
     process.exitCode = await reviewHooks();
   } else if (action === 'control') {
-    if (args.length) throw new Error('control 不接受额外参数');
+    flags();
     checkRuntime();
     console.log(JSON.stringify(await openPanel()));
   } else if (action === 'help') {
-    console.log('双击 control.cmd 打开联动开关；check.cmd 检测环境；install.cmd 安装；review-hooks.cmd 手工审核；uninstall.cmd 卸载。');
-    console.log('install.cmd --probe 可只记录事件。详细步骤、隐私说明和故障排查见 README.md。');
+    console.log(`双击 control${ext} 管理 Codex、Antigravity、网站和联动偏好。`);
+    console.log(`install${ext} 接入 Codex，install-antigravity${ext} 接入 Antigravity。两者都可加 --probe 只记录事件。`);
+    console.log(mac ? 'check.command 检测本机环境。uninstall.command 解除所有接入。' :
+      'check.cmd 检测 Codex，check.cmd --antigravity 检测 Antigravity。uninstall.cmd 解除所有接入。');
   } else throw new Error('未知操作，请使用 control、install、uninstall、check 或 review');
 } catch (error) {
-  console.error(`操作未完成：${error.message}`);
-  if (action === 'uninstall') console.error('若 Hooks 已移除但控制器未确认退出，请手动暂停专用窗口后检查状态；程序不会强制结束其他进程。');
+  console.error(`操作未完成  ${error.message}`);
+  if (action === 'uninstall') console.error('请检查控制器和 Hooks 的实际状态，程序不会强制结束其他应用。');
   process.exitCode = 1;
 }

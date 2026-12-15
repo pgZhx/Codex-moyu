@@ -18,6 +18,7 @@ namespace CodexMoyu
         public string startedAt { get; set; }
         public bool isForeground { get; set; }
         public bool isMinimized { get; set; }
+        public string application { get; set; }
     }
 
     public static class WindowHelper
@@ -54,7 +55,7 @@ namespace CodexMoyu
                 && GetAncestor(hwnd, 2) == hwnd && GetWindow(hwnd, 4) == IntPtr.Zero;
         }
 
-        private static WindowToken ReadWindow(IntPtr hwnd, bool edge = false)
+        private static WindowToken ReadWindow(IntPtr hwnd, bool edge = false, bool antigravity = false)
         {
             if (!MainWindow(hwnd)) throw new InvalidOperationException("window-unavailable");
             uint pid;
@@ -68,8 +69,11 @@ namespace CodexMoyu
                     && string.Equals(System.IO.Path.GetFileName(path), "Codex.exe", StringComparison.OrdinalIgnoreCase)
                     && process.MainWindowHandle == hwnd;
                 bool isEdge = string.Equals(System.IO.Path.GetFileName(path), "msedge.exe", StringComparison.OrdinalIgnoreCase);
-                if (edge ? !isEdge : (!packaged && !standalone)) throw new InvalidOperationException("unexpected-application");
+                bool isAntigravity = string.Equals(System.IO.Path.GetFileName(path), "Antigravity.exe", StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(process.MainModule.FileVersionInfo.ProductName, "Antigravity", StringComparison.OrdinalIgnoreCase);
+                if (edge ? !isEdge : antigravity ? !isAntigravity : (!packaged && !standalone)) throw new InvalidOperationException("unexpected-application");
                 return new WindowToken {
+                    application = edge ? "edge" : antigravity ? "antigravity" : "codex",
                     hwnd = hwnd.ToInt64().ToString(CultureInfo.InvariantCulture), pid = (int)pid,
                     path = path, startedAt = process.StartTime.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture),
                     isForeground = GetForegroundWindow() == hwnd, isMinimized = IsIconic(hwnd)
@@ -83,14 +87,14 @@ namespace CodexMoyu
             if (token == null || token.pid <= 0 || !long.TryParse(token.hwnd, NumberStyles.None, CultureInfo.InvariantCulture, out value) || value <= 0)
                 throw new InvalidOperationException("invalid-token");
             IntPtr hwnd = new IntPtr(value);
-            WindowToken actual = ReadWindow(hwnd, edge);
+            WindowToken actual = ReadWindow(hwnd, edge, token.application == "antigravity");
             if (actual.pid != token.pid || !string.Equals(actual.path, token.path, StringComparison.OrdinalIgnoreCase)
                 || !string.Equals(actual.startedAt, token.startedAt, StringComparison.Ordinal))
                 throw new InvalidOperationException("window-identity-changed");
             return hwnd;
         }
 
-        private static object Discover(int edgePid = 0)
+        private static WindowToken[] FindWindows(int edgePid, bool antigravity)
         {
             List<WindowToken> windows = new List<WindowToken>();
             EnumProc callback = delegate(IntPtr hwnd, IntPtr parameter) {
@@ -99,7 +103,7 @@ namespace CodexMoyu
                     uint owner;
                     GetWindowThreadProcessId(hwnd, out owner);
                     if (edgePid != 0 && owner != edgePid) return true;
-                    try { windows.Add(ReadWindow(hwnd, edgePid != 0)); }
+                    try { windows.Add(ReadWindow(hwnd, edgePid != 0, antigravity)); }
                     catch (InvalidOperationException) { }
                     catch (ArgumentException) { }
                     catch (System.ComponentModel.Win32Exception) { }
@@ -108,7 +112,49 @@ namespace CodexMoyu
             };
             if (!EnumWindows(callback, IntPtr.Zero)) throw new InvalidOperationException("enumeration-failed");
             GC.KeepAlive(callback);
-            return new { foregroundHwnd = GetForegroundWindow().ToInt64().ToString(CultureInfo.InvariantCulture), windows = windows.ToArray() };
+            return windows.ToArray();
+        }
+
+        private static object Discover(int edgePid = 0, bool antigravity = false)
+        {
+            WindowToken[] windows = FindWindows(edgePid, antigravity);
+            IntPtr foreground = GetForegroundWindow();
+            uint owner;
+            GetWindowThreadProcessId(foreground, out owner);
+            return new { foregroundHwnd = foreground.ToInt64().ToString(CultureInfo.InvariantCulture),
+                foregroundOwned = edgePid > 0 && owner == edgePid, windows = windows };
+        }
+
+        // A single native round trip for up to eight sites. Issue every minimize
+        // request first so a busy renderer cannot delay the other windows.
+        private static object HideEdge(int pid)
+        {
+            WindowToken[] windows = FindWindows(pid, false);
+            uint owner;
+            GetWindowThreadProcessId(GetForegroundWindow(), out owner);
+            bool foreground = owner == pid;
+            foreach (WindowToken window in windows)
+            {
+                try
+                {
+                    IntPtr hwnd = Validate(window, true);
+                    if (GetForegroundWindow() == hwnd) foreground = true;
+                    if (!IsIconic(hwnd)) ShowWindowAsync(hwnd, 6);
+                }
+                catch (InvalidOperationException) { }
+                catch (ArgumentException) { }
+                catch (System.ComponentModel.Win32Exception) { }
+            }
+            Stopwatch clock = Stopwatch.StartNew();
+            bool ok;
+            do
+            {
+                ok = true;
+                foreach (WindowToken window in FindWindows(pid, false))
+                    if (!window.isMinimized) { ok = false; break; }
+                if (!ok) Thread.Sleep(20);
+            } while (!ok && clock.ElapsedMilliseconds < 650);
+            return new { ok = ok, wasForeground = foreground, count = windows.Length };
         }
 
         private static void RequestFocus(WindowToken token, bool edge = false)
@@ -177,11 +223,12 @@ namespace CodexMoyu
                 bool edge = action.EndsWith("Edge", StringComparison.Ordinal);
                 object result;
                 if (action == "Discover") result = Discover();
-                else if (action == "DiscoverEdge")
+                else if (action == "DiscoverAntigravity") result = Discover(0, true);
+                else if (action == "DiscoverEdge" || action == "HideEdge")
                 {
                     Dictionary<string, int> input = json.Deserialize<Dictionary<string, int>>(Console.In.ReadToEnd());
                     if (input["pid"] <= 0) throw new InvalidOperationException("invalid-pid");
-                    result = Discover(input["pid"]);
+                    result = action == "HideEdge" ? HideEdge(input["pid"]) : Discover(input["pid"]);
                 }
                 else if (action == "InspectPort")
                 {

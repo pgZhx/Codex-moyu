@@ -2,10 +2,27 @@ import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { appendFile, mkdir, stat, rename, readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { DATA_DIR, ROOT, readJson } from './config.mjs';
+import { DATA_DIR, ROOT, readJson, atomicJson } from './config.mjs';
+import { optionalJson } from './files.mjs';
 
 export const CONTROL_FILE = path.join(DATA_DIR, 'controller.json');
 export const LOG_FILE = path.join(DATA_DIR, 'events.jsonl');
+const SUMMARY_FILE = path.join(DATA_DIR, 'today.json');
+
+export async function dailySummary(now = new Date()) {
+  const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].join('-');
+  const saved = await optionalJson(SUMMARY_FILE).catch(() => null);
+  if (saved?.day === day && [saved.count, saved.seconds].every(value => Number.isSafeInteger(value) && value >= 0)) {
+    return { day, count: saved.count, seconds: saved.seconds };
+  }
+  return { day, count: 0, seconds: 0 };
+}
+
+// Only the controller writes this file, after each completed break.
+export async function recordDuration(durationSeconds) {
+  const today = await dailySummary();
+  await atomicJson(SUMMARY_FILE, { day: today.day, count: today.count + 1, seconds: today.seconds + durationSeconds });
+}
 
 export async function logEvent(entry) {
   await mkdir(DATA_DIR, { recursive: true });
@@ -16,7 +33,14 @@ export async function logEvent(entry) {
 }
 
 export async function recentEvents() {
-  try { return (await readFile(LOG_FILE, 'utf8')).trim().split('\n').filter(Boolean).slice(-25).map(line => JSON.parse(line)); }
+  try {
+    return (await readFile(LOG_FILE, 'utf8')).split('\n').filter(Boolean).slice(-25).flatMap(line => {
+      try {
+        const { at, kind, event, provider, code, reason, durationSeconds } = JSON.parse(line);
+        return [{ at, kind, event, provider, code, reason, durationSeconds }];
+      } catch { return []; } // A power loss or concurrent append can leave a partial line.
+    });
+  }
   catch (error) { if (error.code === 'ENOENT') return []; throw error; }
 }
 
@@ -25,6 +49,7 @@ export async function request(route, body, timeout = 2000, descriptor) {
   if (!Number.isInteger(descriptor.port) || descriptor.port < 1 || descriptor.port > 65535 || !/^[a-f0-9]{64}$/.test(descriptor.token)) throw new Error('本机控制器状态无效');
   const response = await fetch(`http://127.0.0.1:${descriptor.port}${route}`, {
     method: body === undefined ? 'GET' : 'POST',
+    redirect: 'error',
     headers: { authorization: `Bearer ${descriptor.token}`, 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(timeout),
@@ -59,13 +84,13 @@ export async function shutdownController(timeout = 30000) {
   throw new Error('控制器尚未确认退出，请稍后重试；不会强制结束 Codex 或 Edge');
 }
 
-export async function ensureController() {
-  try { return await request('/status'); } catch {}
+export async function ensureController(timeout = 2200) {
+  const deadline = Date.now() + timeout;
+  try { return await request('/status', undefined, 350); } catch {}
   const child = spawn(process.execPath, [path.join(ROOT, 'src', 'controller.mjs')], { detached: true, windowsHide: true, stdio: 'ignore', env: process.env });
   let error;
   child.on('error', value => { error = value; });
   child.unref();
-  const deadline = Date.now() + 2200;
   while (Date.now() < deadline) {
     if (error) throw error;
     try { return await request('/status', undefined, 250); } catch { await new Promise(resolve => setTimeout(resolve, 60)); }
@@ -82,6 +107,7 @@ export function createLocalServer(token, handle) {
     if (!['GET', 'POST'].includes(req.method)) return reply(405, { error: '不支持的方法' });
     let raw = '';
     try {
+      req.setEncoding('utf8');
       for await (const chunk of req) {
         raw += chunk;
         if (Buffer.byteLength(raw) > 8192) { reply(413, { error: '请求过大' }); req.destroy(); return; }

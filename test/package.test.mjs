@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFile, lstat, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { copyFile, realpath, lstat, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -23,6 +23,31 @@ const EXPECTED_FILES = [
   'test/hook.test.mjs', 'test/installer.test.mjs', 'test/launcher.test.mjs',
   'test/security.test.mjs', 'test/site-smoke.mjs', 'test/state.test.mjs',
   'test/package.test.mjs', 'test/portable.test.mjs',
+  'install-antigravity.cmd', 'uninstall-antigravity.cmd',
+  'src/companion.mjs', 'src/files.mjs', 'src/registration.mjs',
+  'scripts/PanelApps.cs', 'scripts/PanelSettings.cs', 'scripts/PanelRuntime.cs',
+  'scripts/PanelTheme.xaml', 'scripts/PanelArt.xaml', 'scripts/ControlPanel.xaml',
+  'test/companion.test.mjs', 'test/preferences.test.mjs', 'test/antigravity.test.mjs',
+  'test/panel-smoke.mjs', 'test/PanelSmoke.cs',
+  'docs/images/control-panel.png', 'docs/images/site-settings.png', 'docs/images/preferences.png', 'CHANGELOG.md',
+  'check.command',
+  'control.command',
+  'install.command',
+  'install-antigravity.command',
+  'uninstall.command',
+  'uninstall-antigravity.command',
+  'scripts/portable.sh',
+  'scripts/MoyuMac.swift',
+  'scripts/MacPanel.html',
+  'src/macos.mjs',
+  'test/mac-check.mjs',
+  'test/macos.test.mjs',
+  'docs/images/mac-panel.png',
+  'fonts/README.md',
+  'fonts/OFL.txt',
+  'fonts/MoyuSerif-Regular.ttf',
+  'fonts/MoyuSerif-Bold.ttf',
+  'scripts/subset-fonts.py',
 ];
 const CLEAN_CONFIG = {
   enabled: true,
@@ -30,6 +55,11 @@ const CLEAN_CONFIG = {
   browserPath: '',
   resumePlayback: true,
   hookMode: 'probe',
+  antigravityHookMode: 'probe',
+  openDelaySeconds: 5,
+  maxBreakMinutes: 0,
+  siteMode: 'all',
+  focusMode: 'smart',
 };
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
@@ -41,7 +71,7 @@ async function put(root, relative, content) {
 }
 
 async function fixture(t, version = '0.2.0') {
-  const temporary = await mkdtemp(path.join(os.tmpdir(), 'moyu-package-test-'));
+  const temporary = await mkdtemp(path.join(await realpath(os.tmpdir()), 'moyu-package-test-'));
   t.after(() => rm(temporary, { recursive: true, force: true }));
   // Quotes, metacharacters and Unicode must remain path data, not PS code.
   const root = path.join(temporary, "假项目 ' & $value; [root]");
@@ -57,7 +87,7 @@ async function fixture(t, version = '0.2.0') {
   const privateFiles = [
     '.local/controller.json', '.local/state.json', '.env', 'edge-profile/Cookies',
     '.git/config', 'node_modules/private/package.json', 'releases/old-private.zip',
-    'scripts/WindowHelper.exe', 'unexpected-source.txt',
+    'scripts/WindowHelper.exe', 'unexpected-source.txt', 'fonts/AnthropicSerif.ttf',
   ];
   for (const relative of privateFiles) await put(root, relative, `${CANARY}:${relative}\n`);
   const privateConfig = `${JSON.stringify({
@@ -297,4 +327,42 @@ test('native inspection failures do not expose private archive contents', window
     assert.ok(!error.message.includes(CANARY));
     return true;
   });
+});
+
+test('macOS package is reproducible and carries executable launchers with LF and both OFL faces', async t => {
+  const { root } = await fixture(t);
+  const options = { root, platform: 'darwin' };
+  const sample = '#!/bin/sh\necho "local"\n';
+  await put(root, 'control.command', sample.replaceAll('\n', '\r\n'));
+  const first = await buildPortable(options);
+  const second = await buildPortable(options);
+  assert.equal(first.sha256, second.sha256);
+  assert.equal(first.packageName, 'codex-moyu-0.2.0-macos');
+  assert.equal(first.fileCount, EXPECTED_FILES.length + 2);
+  const { stdout: listing } = await execFileAsync('tar', ['-tvf', second.zipPath], { windowsHide: true });
+  const executable = listing.split(/\r?\n/).filter(line => line.startsWith('-rwxr-xr-x'));
+  assert.equal(executable.length, 7);
+  for (const filename of EXPECTED_FILES.filter(name => /\.(command|sh)$/.test(name))) {
+    assert.ok(executable.some(line => line.endsWith('/' + filename)), filename + ' must be executable');
+  }
+  assert.ok(listing.includes('fonts/MoyuSerif-Regular.ttf') && listing.includes('fonts/MoyuSerif-Bold.ttf'));
+  assert.ok(!listing.includes('fonts/AnthropicSerif.ttf'));
+  assert.equal((await execFileAsync('tar', ['-xOf', second.zipPath, first.packageName + '/control.command'],
+    { windowsHide: true })).stdout, sample);
+  await assert.rejects(buildPortable({ root, platform: 'unknown' }), /Invalid build options/);
+});
+
+test('optional Anthropic font is included only on explicit request, always hashed and separated from the public package', async t => {
+  const { root } = await fixture(t);
+  const font = 'fonts/AnthropicSerif.ttf';
+  const expected = await readFile(path.join(root, font));
+  const result = await buildPortable({ root, platform: 'darwin', withAnthropic: true });
+  assert.equal(result.fileCount, EXPECTED_FILES.length + 3);
+  assert.equal(result.packageName, 'codex-moyu-0.2.0-macos-anthropic');
+  const get = async name => (await execFileAsync('tar', ['-xOf', result.zipPath, result.packageName + '/' + name],
+    { windowsHide: true, encoding: 'buffer' })).stdout;
+  assert.deepEqual(await get(font), expected);
+  assert.ok((await get('MANIFEST.sha256')).toString().includes(createHash('sha256').update(expected).digest('hex') + '  ' + font + '\n'));
+  await rm(path.join(root, font));
+  await assert.rejects(buildPortable({ root, withAnthropic: true }), /Missing required public file: fonts\/AnthropicSerif/);
 });

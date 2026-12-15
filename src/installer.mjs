@@ -1,104 +1,159 @@
-import { writeFile, copyFile, mkdir, access } from 'node:fs/promises';
+import { readFile, unlink, access } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { randomUUID } from 'node:crypto';
-import { ROOT, DATA_DIR, CONFIG_PATH, EVENTS, atomicJson, loadConfig, readJson } from './config.mjs';
+import { DATA_DIR, CONFIG_PATH, EVENTS, PROVIDERS, validateConfig } from './config.mjs';
+import { atomicWrite, jsonBytes, optionalJson, withLock } from './files.mjs';
 import { shutdownController } from './local.mjs';
+import {
+  hookCommand, launcherBytes, launcherPath, mergeHooks, mergeAntigravityHooks,
+  removeOwnedHooks, removeAntigravityHooks, registeredEvents, AG_EVENTS, AG_GROUP,
+} from './registration.mjs';
 
-const manifestFile = path.join(DATA_DIR, 'installation.json');
-const codexHome = () => process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
+export { hookCommand, writeHookLauncher, mergeHooks, removeOwnedHooks } from './registration.mjs';
 
-export function hookCommand(nodePath = process.execPath, root = ROOT) {
-  for (const value of [nodePath, root]) {
-    if (/["\r\n`$%!&|<>()^]/.test(value)) throw new Error('安装路径含不支持的 shell 字符');
+function location(provider) {
+  if (!PROVIDERS.includes(provider)) throw new Error('不支持的应用');
+  const ag = provider === 'antigravity';
+  const directory = ag
+    ? process.env.CODEX_MOYU_ANTIGRAVITY_HOME || path.join(os.homedir(), '.gemini', 'config')
+    : process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
+  return {
+    file: path.resolve(directory, 'hooks.json'), launcher: launcherPath(provider),
+    manifest: path.join(DATA_DIR, ag ? 'antigravity-installation.json' : 'installation.json'),
+    command: hookCommand(process.execPath, undefined, provider),
+    merge: ag ? mergeAntigravityHooks : mergeHooks, remove: ag ? removeAntigravityHooks : removeOwnedHooks,
+    field: ag ? 'antigravityHookMode' : 'hookMode', count: (ag ? AG_EVENTS : EVENTS).length,
+  };
+}
+
+const canonical = value => process.platform === 'win32' ? path.resolve(value).toLowerCase() : path.resolve(value);
+const samePath = (a, b) => typeof a === 'string' && canonical(a) === canonical(b);
+const parse = bytes => JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/, ''));
+const equal = (a, b) => a === b || (a && b && a.equals(b));
+
+async function contents(file) {
+  try { return await readFile(file); } catch (error) { if (error.code === 'ENOENT') return null; throw error; }
+}
+
+function checkOwnership(previous, target) {
+  if (!previous) return;
+  if (!Array.isArray(previous.commands)) throw new Error('安装记录不完整，请检查本机安装记录');
+  if (!previous.commands.length) return;
+  if (!samePath(previous.hooksFile, target.file)) throw new Error('用户配置目录已变化，请先使用原路径卸载 Hooks');
+  if (previous.commands.some(command => command !== target.command)) throw new Error('此目录不是当前安装副本，请使用原目录卸载后再安装');
+}
+
+async function backup(provider, before) {
+  if (!before) return null;
+  const saved = path.join(DATA_DIR, 'backups', `${provider}-hooks-${Date.now()}-${randomUUID()}.json`);
+  await atomicWrite(saved, before);
+  return saved;
+}
+
+// Roll back only bytes we just wrote. Don't discard edits made by another application.
+async function commit(changes) {
+  const written = [];
+  try {
+    for (const [file, before, after] of changes) {
+      if (!equal(before, await contents(file))) throw new Error('文件已被其他程序修改，请重新检查后再试');
+      if (equal(before, after)) continue;
+      await atomicWrite(file, after);
+      written.push([file, before, after]);
+    }
+  } catch (error) {
+    let restored = true;
+    for (const [file, before, after] of written.reverse()) {
+      try {
+        if (!equal(await contents(file), after)) { restored = false; continue; }
+        if (before) await atomicWrite(file, before);
+        else await unlink(file);
+      } catch { restored = false; }
+    }
+    if (!restored) throw new Error('部分文件未能回滚，请检查 Hooks 及本地 backups 目录');
+    throw error;
   }
-  return `cmd.exe /d /c "${path.join(root, '.local', 'hook.cmd')}"`;
 }
 
-export async function writeHookLauncher(nodePath = process.execPath, root = ROOT) {
-  hookCommand(nodePath, root);
-  await mkdir(path.join(root, '.local'), { recursive: true });
-  await writeFile(path.join(root, '.local', 'hook.cmd'), `@chcp 65001 >nul\r\n@"${nodePath}" "${path.join(root, 'bin', 'hook.mjs')}"\r\n`, 'utf8');
-}
+const locked = callback => withLock(path.join(DATA_DIR, 'installation.lock'), () => withLock(CONFIG_PATH + '.lock', callback));
 
-export function removeOwnedHooks(document, commands) {
-  if (!document || typeof document !== 'object' || Array.isArray(document)) throw new Error('现有 Hooks 配置必须是 JSON 对象');
-  const result = structuredClone(document);
-  if (!result.hooks) return result;
-  if (typeof result.hooks !== 'object' || Array.isArray(result.hooks)) throw new Error('现有 hooks 字段不是对象');
-  for (const [event, groups] of Object.entries(result.hooks)) {
-    if (!Array.isArray(groups)) throw new Error(`现有 ${event} Hooks 格式无效`);
-    result.hooks[event] = groups.map(group => {
-      if (!group || !Array.isArray(group.hooks)) throw new Error(`现有 ${event} Hook 组格式无效`);
-      return { ...group, hooks: group.hooks.filter(handler => !commands.includes(handler.command)) };
-    }).filter(group => group.hooks.length);
-    if (!result.hooks[event].length) delete result.hooks[event];
-  }
-  return result;
-}
-
-export function mergeHooks(document, command, previousCommands = []) {
-  const result = removeOwnedHooks(document, [...previousCommands, command]);
-  result.hooks ??= {};
-  for (const event of EVENTS) {
-    result.hooks[event] ??= [];
-    result.hooks[event].push({ hooks: [{
-      type: 'command', command, commandWindows: command, async: event !== 'SessionEnd',
-      timeout: ['Interrupt', 'SessionEnd'].includes(event) ? 3 : 5,
-      statusMessage: 'Codex Moyu',
-    }] });
-  }
-  return result;
-}
-
-async function existing(file, fallback) {
-  try { return await readJson(file); } catch (error) { if (error.code === 'ENOENT') return fallback; throw error; }
-}
-
-async function backup(file) {
-  try { await access(file); } catch (error) { if (error.code === 'ENOENT') return null; throw error; }
-  const directory = path.join(DATA_DIR, 'backups');
-  await mkdir(directory, { recursive: true });
-  const target = path.join(directory, `hooks-${Date.now()}-${randomUUID()}.json`);
-  await copyFile(file, target);
-  return target;
-}
-
-export async function install(mode) {
-  if (process.platform !== 'win32') throw new Error('当前版本仅支持 Windows');
+export async function install(mode, provider = 'codex') {
+  if (!['win32', 'darwin'].includes(process.platform)) throw new Error('当前版本仅支持 Windows 和 macOS');
   if (!['probe', 'live'].includes(mode)) throw new Error('请选择 --probe 或 --live');
-  const file = path.join(codexHome(), 'hooks.json');
-  const previous = await existing(manifestFile, { commands: [] });
-  if (previous.hooksFile && path.resolve(previous.hooksFile) !== path.resolve(file)) throw new Error('CODEX_HOME 已变化，请先使用原路径卸载 Hooks');
-  const document = await existing(file, {});
-  const command = hookCommand();
-  const merged = mergeHooks(document, command, previous.commands);
-  const config = await loadConfig();
-  await shutdownController();
-  await writeHookLauncher();
-  const saved = await backup(file);
-  await atomicJson(file, merged);
-  await atomicJson(manifestFile, { hooksFile: file, commands: [command], backup: saved, mode, installedAt: new Date().toISOString() });
-  await atomicJson(CONFIG_PATH, { ...config, enabled: true, hookMode: mode });
-  return { hooksFile: file, backup: saved, mode, requiresHookTrust: true };
+  return locked(async () => {
+    const target = location(provider);
+    const previous = await contents(target.manifest);
+    checkOwnership(previous ? parse(previous) : null, target);
+    const other = provider === 'codex' ? 'antigravity' : 'codex';
+    const otherTarget = location(other);
+    checkOwnership(await optionalJson(otherTarget.manifest), otherTarget);
+    const before = await contents(target.file);
+    const merged = target.merge(before ? parse(before) : {}, target.command);
+    const oldConfig = await contents(CONFIG_PATH);
+    if (!oldConfig) throw new Error('找不到 moyu.config.json');
+    const next = { ...parse(oldConfig), [target.field]: mode };
+    validateConfig(next);
+    const launcher = await contents(target.launcher);
+    const saved = await backup(provider, before);
+    await shutdownController();
+    const manifest = { hooksFile: target.file, commands: [target.command], backup: saved, mode, installedAt: new Date().toISOString() };
+    await commit([
+      [target.launcher, launcher, launcherBytes(provider)],
+      [CONFIG_PATH, oldConfig, jsonBytes(next)],
+      [target.manifest, previous, jsonBytes(manifest)],
+      [target.file, before, jsonBytes(merged)],
+    ]);
+    return { provider, hooksFile: target.file, backup: saved, mode, enabled: next.enabled, requiresHookTrust: provider === 'codex' };
+  });
 }
 
-export async function uninstall() {
-  const previous = await existing(manifestFile, null);
-  if (!previous) return { removed: false, reason: '未找到安装记录，未改动现有 Hooks', controllerStopped: await shutdownController(), profilePreserved: true };
-  const document = await existing(previous.hooksFile, {});
-  const merged = removeOwnedHooks(document, previous.commands);
-  const saved = await backup(previous.hooksFile);
-  await atomicJson(previous.hooksFile, merged);
-  await atomicJson(manifestFile, { ...previous, commands: [], mode: 'uninstalled' });
-  const controllerStopped = await shutdownController();
-  return { removed: true, backup: saved, profilePreserved: true, controllerStopped };
+export async function uninstall(provider = 'all') {
+  return locked(async () => {
+    const changes = [], backups = [], removed = [];
+    for (const source of provider === 'all' ? PROVIDERS : [provider]) {
+      const target = location(source);
+      const record = await contents(target.manifest);
+      if (!record) continue;
+      const previous = parse(record);
+      checkOwnership(previous, target);
+      if (!previous.commands.length) continue;
+      const before = await contents(target.file);
+      if (before) {
+        const original = parse(before);
+        const merged = target.remove(original, previous.commands);
+        if (JSON.stringify(original) !== JSON.stringify(merged)) {
+          backups.push(await backup(source, before));
+          changes.push([target.file, before, jsonBytes(merged)]);
+        }
+      }
+      changes.push([target.manifest, record, jsonBytes({ ...previous, commands: [], mode: 'uninstalled' })]);
+      removed.push(source);
+    }
+    if (!removed.length && provider !== 'all') return { removed: false, profilePreserved: true, controllerStopped: false };
+    const controllerStopped = await shutdownController();
+    await commit(changes);
+    return { removed: Boolean(removed.length), providers: removed, backup: backups[0] || null, backups, profilePreserved: true, controllerStopped };
+  });
 }
 
-export async function installationStatus() {
-  const previous = await existing(manifestFile, null);
-  if (!previous) return { installed: false };
-  const document = await existing(previous.hooksFile, {});
-  const serialized = JSON.stringify(document);
-  return { installed: previous.commands.some(command => serialized.includes(JSON.stringify(command).slice(1, -1))), mode: previous.mode, current: previous.commands.includes(hookCommand()) };
+export async function installationStatus(provider = 'codex') {
+  const target = location(provider);
+  const previous = await optionalJson(target.manifest);
+  const empty = { installed: false, registered: 0, total: target.count, complete: false };
+  if (!previous?.commands?.length) return empty;
+  if (!Array.isArray(previous.commands)) throw new Error('安装记录无效');
+  const current = previous.commands.every(command => command === target.command) && samePath(previous.hooksFile, target.file);
+  if (!current) return { ...empty, installed: true, current: false };
+  const document = await optionalJson(target.file, {});
+  const events = registeredEvents(document, previous.commands, provider);
+  const launcher = await access(target.launcher).then(() => true, () => false);
+  const disabled = provider === 'antigravity' && document[AG_GROUP]?.enabled === false;
+  return {
+    installed: events.length > 0, current, mode: previous.mode, launcher, disabled,
+    registered: events.length, total: target.count, complete: events.length === target.count && launcher && !disabled,
+  };
+}
+
+export async function installations() {
+  return Object.fromEntries(await Promise.all(PROVIDERS.map(async provider => [provider, await installationStatus(provider)])));
 }

@@ -5,3 +5,9 @@ coverage/
 *.bak
 .env
 .env.*
+moyu.config.json.lock*
+moyu.config.json.*.tmp
+releases/.codex-moyu-pack-*/
+# Optional local face. Regular distributable builds use OFL fonts only.
+fonts/AnthropicSerif.ttf
+releases/*-anthropic.zip*

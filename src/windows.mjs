@@ -3,6 +3,7 @@ import { readFile, access, mkdir, rename, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { ROOT } from './config.mjs';
+import { macWindows } from './macos.mjs';
 
 function execute(executable, args, input = '', timeout = 10000) {
   return new Promise((resolve, reject) => {
@@ -10,10 +11,10 @@ function execute(executable, args, input = '', timeout = 10000) {
     let stdout = '';
     let stderr = '';
     const timer = setTimeout(() => { child.kill(); reject(new Error('窗口助手运行超时')); }, timeout);
-    child.stdout.on('data', chunk => { stdout += chunk; });
-    child.stderr.on('data', chunk => { stderr += chunk; });
+    child.stdout.setEncoding('utf8').on('data', chunk => { stdout += chunk; });
+    child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
     child.on('error', error => { clearTimeout(timer); reject(error); });
-    child.on('exit', code => {
+    child.on('close', code => {
       clearTimeout(timer);
       if (code !== 0) return reject(new Error(`窗口助手失败：${(stderr || stdout).trim().slice(0, 500)}`));
       resolve(stdout.replace(/^\uFEFF/, ''));
@@ -42,6 +43,7 @@ async function build() {
 }
 
 export async function windows(action, window) {
+  if (process.platform === 'darwin') return macWindows(action, window);
   compilation ??= build().catch(error => { compilation = null; throw error; });
   const binary = await compilation;
   return JSON.parse(await execute(binary, [action], window ? JSON.stringify(window) : ''));

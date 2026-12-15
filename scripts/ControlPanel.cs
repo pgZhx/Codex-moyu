@@ -1,428 +1,480 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Diagnostics;
-using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
-using System.Text;
 using System.Threading.Tasks;
-using System.Web.Script.Serialization;
-using System.Windows.Forms;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Forms = System.Windows.Forms;
 
 namespace CodexMoyu
 {
-    internal static class PanelProgram
+    internal sealed partial class ControlPanel : IDisposable
     {
-        [DllImport("user32.dll")]
-        private static extern bool SetProcessDPIAware();
+        private static readonly string[] Pages = { "Home", "Sites", "Options", "Apps", "History" };
+        private readonly Window view;
+        private readonly PanelBridge bridge;
+        private readonly DispatcherTimer poll = new DispatcherTimer();
+        private readonly DispatcherTimer tick = new DispatcherTimer();
+        private Forms.NotifyIcon tray;
+        private Forms.ToolStripMenuItem trayToggle, traySnooze, trayPause;
+        private System.Drawing.Icon icon;
+        private Reply state;
+        private string page = "Home";
+        private bool closed, busy, reading, dirty, valid;
+        private bool allowClose, dialog;
+        private long messageUntil;
+        private IInputElement previousFocus;
+        private Action confirm;
+        private static readonly DateTime Epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
-        [STAThread]
-        private static void Main()
+        internal ControlPanel(Window window, PanelBridge client)
         {
-            SetProcessDPIAware();
-            Application.EnableVisualStyles();
-            Application.SetCompatibleTextRenderingDefault(false);
+            view = window;
+            bridge = client;
+            Label("Version", "v" + (Environment.GetEnvironmentVariable("CODEX_MOYU_VERSION") ?? "0.4.0"));
+            foreach (string name in Pages)
+            {
+                string key = name;
+                Get<RadioButton>("Nav" + key).Checked += delegate { Navigate(key); };
+            }
+            Get<Grid>("TitleBar").MouseLeftButtonDown += Drag;
+            Get<StackPanel>("Brand").MouseLeftButtonDown += Drag;
+            Button("Close").Click += delegate { view.Close(); };
+            Button("Minimize").Click += delegate { view.WindowState = WindowState.Minimized; };
+            Button("GoSites").Click += delegate { Navigate("Sites"); };
+            Button("GoApps").Click += delegate { Navigate("Apps"); };
+            Button("Refresh").Click += delegate { Refresh(true); };
+            Button("Pause").Click += delegate { PauseNow(); };
+            Button("Toggle").Click += delegate { Toggle(); };
+            Button("Secondary").Click += delegate { Secondary(); };
+            Button("Cancel").Click += delegate { Dismiss(); };
+            Button("Confirm").Click += delegate { if (confirm != null) confirm(); };
+            InitSettings();
+            InitApps();
+            view.PreviewKeyDown += OnKey;
+            view.Closing += Closing;
+            view.Closed += delegate { closed = true; };
+            view.ContentRendered += OnReady;
+            view.StateChanged += WindowStateChanged;
+            view.Activated += delegate { if (state != null && !closed) Refresh(false); };
+            poll.Interval = TimeSpan.FromSeconds(3);
+            poll.Tick += delegate { Refresh(false); };
+            tick.Interval = TimeSpan.FromMilliseconds(500);
+            tick.Tick += delegate {
+                if (messageUntil > 0 && Now >= messageUntil) ResetMessage();
+                if (page == "Home" && state != null) RenderClock();
+            };
+        }
+
+        private void OnReady(object sender, EventArgs args)
+        {
+            view.ContentRendered -= OnReady;
+            InitTray();
+            poll.Start();
+            tick.Start();
+            Refresh(false);
+        }
+
+        private T Get<T>(string name) where T : FrameworkElement { return (T)view.FindName(name); }
+        private Button Button(string name) { return Get<Button>(name); }
+        private void Label(string name, string value)
+        {
+            TextBlock label = Get<TextBlock>(name);
+            if (label.Text != value) label.Text = value;
+        }
+        private void Visible(string name, bool show) { Get<FrameworkElement>(name).Visibility = show ? Visibility.Visible : Visibility.Collapsed; }
+        private Style Style(string name) { return (Style)view.FindResource(name); }
+        private static long Now { get { return (long)(DateTime.UtcNow - Epoch).TotalMilliseconds; } }
+        private static string TimeText(long seconds)
+        {
+            seconds = Math.Max(0, seconds);
+            return (seconds >= 3600 ? (seconds / 3600).ToString("00") + ":" : "")
+                + ((seconds / 60) % 60).ToString("00") + ":" + (seconds % 60).ToString("00");
+        }
+
+        private static Brush Ink(string hex)
+        {
+            SolidColorBrush b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+            b.Freeze();
+            return b;
+        }
+
+        private void Drag(object sender, MouseButtonEventArgs args)
+        {
+            if (!dialog && args.ButtonState == MouseButtonState.Pressed) view.DragMove();
+        }
+
+        private void OnKey(object sender, KeyEventArgs args)
+        {
+            if (dialog)
+            {
+                if (args.Key == Key.Escape) { Dismiss(); args.Handled = true; }
+                else if (args.Key == Key.Enter && !(Keyboard.FocusedElement is Button))
+                {
+                    if (confirm != null) confirm();
+                    args.Handled = true;
+                }
+                return;
+            }
+            if (args.Key == Key.F5) { Refresh(true); args.Handled = true; return; }
+            if (busy || Keyboard.Modifiers != ModifierKeys.Control) return;
+            if (args.Key >= Key.D1 && args.Key <= Key.D5) Navigate(Pages[args.Key - Key.D1]);
+            else if (args.Key == Key.S && dirty) Save();
+            else if (args.Key == Key.N && page == "Sites" && Button("AddSite").IsEnabled) EditSite(-1);
+            else if (args.Key == Key.Z && page == "Sites") UndoRemove();
+            else if (args.Key == Key.P) PauseNow();
+            else if (args.Key == Key.Enter) Toggle();
+            else return;
+            args.Handled = true;
+        }
+
+        internal void Navigate(string key)
+        {
+            if (busy || dialog || closed || page == key) return;
+            page = key;
+            RadioButton tab = Get<RadioButton>("Nav" + key);
+            tab.IsChecked = true;
+            Label("PageTitle", tab.Content.ToString());
+            foreach (string name in Pages) Visible(name, name == key);
+            Visible("EditBar", key == "Options" || key == "Sites");
+            if (SystemParameters.ClientAreaAnimation)
+                Get<Grid>(key).BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(.55, 1, TimeSpan.FromMilliseconds(135)) { FillBehavior = FillBehavior.Stop });
+            if ((key == "Sites" || key == "Options") && !dirty && !busy) LoadSettings();
+            if (key == "History") Refresh(true);
+            ResetMessage();
+            RenderMotion();
+        }
+
+        private void ResetMessage()
+        {
+            messageUntil = 0;
+            string message = "最小化到系统托盘，关闭面板不影响联动。";
+            if (page == "Home" && state != null)
+            {
+                if (state.warning) { Feedback(state.notice, true, 0); return; }
+                if (state.installed && state.mode == "live")
+                {
+                    string delay = state.openDelaySeconds > 0 ? "延迟 " + state.openDelaySeconds + " 秒" : "立即打开";
+                    string limit = state.maxBreakMinutes > 0 ? "上限 " + state.maxBreakMinutes + " 分钟" : "不限时";
+                    string focus = state.focusMode == "always" ? "总是返回" : state.focusMode == "never" ? "仅收起" : "智能回焦";
+                    message = delay + "    ·    " + limit + "    ·    " + focus + "     /     关闭面板不影响联动";
+                }
+            }
+            if (page == "Sites") message = "网站使用独立的 Edge 登录资料。上下箭头可以调整轮换顺序。";
+            if (page == "Options") message = "打开延迟可设为 0–300 秒，单次休息上限可设为 0–180 分钟。";
+            if (page == "Apps") message = "诊断模式只记录事件。接入后请在对应应用新建对话测试。";
+            if (page == "History") message = "记录只保存在本机。今日统计按休息结束时的本地日期计算。";
+            Feedback(message, false, 0);
+        }
+
+        private void Feedback(string message, bool error = false, int milliseconds = 6000)
+        {
+            if (closed) return;
+            TextBlock feedback = Get<TextBlock>("Feedback");
+            feedback.Text = (message ?? "").Trim().Replace("\n", "  ");
+            feedback.ToolTip = message;
+            feedback.Foreground = Ink(error ? "#A13C30" : milliseconds == 0 ? "#6B665E" : "#964128");
+            messageUntil = milliseconds == 0 ? 0 : Now + milliseconds;
+        }
+
+        private async void Refresh(bool manual)
+        {
+            if (closed || reading || busy || dialog) return;
+            reading = true;
             try
             {
-                string node = GetPath("CODEX_MOYU_PANEL_NODE", ".exe");
-                string bridge = GetPath("CODEX_MOYU_PANEL_BRIDGE", ".mjs");
-                Application.Run(new ControlPanel(node, bridge));
+                Reply reply = await bridge.Call("status");
+                if (closed || busy) return;
+                Render(reply);
+                if (page == "History" && view.IsVisible) RenderHistory((await bridge.Call("activity")).events);
+                if (manual) Feedback("已刷新本机状态。");
             }
             catch (Exception ex)
             {
-                MessageBox.Show("无法打开联动面板。\r\n" + ex.Message +
-                    "\r\n请通过 Codex-Moyu 的面板启动入口重试。",
-                    "Codex Moyu · 联动开关", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                valid = false;
+                if (closed) return;
+                Label("Service", "状态未确认");
+                Label("Headline", "读取状态失败");
+                Label("Description", "请检查配置文件，修复后点击右上方刷新。");
+                SetButtons();
+                Feedback(ex.Message, true, 12000);
+            }
+            finally { reading = false; }
+        }
+
+        private async void Execute(string action, object data, string success, Action<Reply> complete = null)
+        {
+            if (busy || closed || dialog) return;
+            busy = true;
+            SetButtons();
+            Feedback(action == "check" || action == "connect" ? "正在检查本机环境，请稍候…" : "正在处理…", false, 90000);
+            try
+            {
+                Reply reply = await bridge.Call(action, data);
+                if (closed) return;
+                if (complete != null) complete(reply);
+                else Render(reply);
+                Reply status = reply.status ?? reply;
+                if (status.warning) Feedback(status.notice, true, 12000);
+                else if (success != null) Feedback(success);
+            }
+            catch (Exception ex) { Feedback(ex.Message, true, 14000); }
+            finally
+            {
+                busy = false;
+                if (!closed) SetButtons();
             }
         }
 
-        private static string GetPath(string variable, string extension)
+        private void SetButtons()
         {
-            string value = Environment.GetEnvironmentVariable(variable);
-            if (String.IsNullOrWhiteSpace(value))
-                throw new InvalidOperationException("缺少环境变量 " + variable + "。");
-            string root = Path.GetPathRoot(value);
-            if (!Path.IsPathRooted(value) || root.Length < 3 || root.EndsWith(":"))
-                throw new InvalidOperationException(variable + " 必须是完整的绝对文件路径。");
-            string path = Path.GetFullPath(value);
-            if (!String.Equals(Path.GetExtension(path), extension, StringComparison.OrdinalIgnoreCase)
-                || !File.Exists(path))
-                throw new InvalidOperationException(variable + " 指向的 " + extension + " 文件不存在或无效。");
-            return path;
-        }
-    }
-
-    internal sealed class BridgeState
-    {
-        internal bool Enabled;
-        internal bool Installed;
-        internal bool Running;
-        internal string Mode;
-        internal string Phase;
-        internal string Notice;
-    }
-
-    internal sealed class BridgeRequest
-    {
-        internal string Command;
-        internal int Timeout;
-    }
-
-    internal sealed class PanelBridge
-    {
-        private readonly string node;
-        private readonly string bridge;
-
-        internal PanelBridge(string node, string bridge)
-        {
-            this.node = node;
-            this.bridge = bridge;
+            bool can = !busy && valid && state != null && !state.foreign;
+            Button("Toggle").IsEnabled = can;
+            Button("Secondary").IsEnabled = can;
+            Get<StackPanel>("Navigation").IsEnabled = !busy;
+            Button("Pause").IsEnabled = can && (state.phase == "working" || state.phase == "waiting");
+            Button("Refresh").IsEnabled = !busy;
+            Get<Grid>("Sites").IsEnabled = !busy && !loading && draft != null;
+            Get<Grid>("Options").IsEnabled = !busy && !loading && draft != null;
+            Get<Grid>("Apps").IsEnabled = !busy && state != null && !state.foreign;
+            Button("Save").IsEnabled = can && dirty && !loading;
+            Button("Revert").IsEnabled = !busy && !loading;
+            Visible("Working", busy);
+            Get<ProgressBar>("Working").IsIndeterminate = busy;
+            if (tray == null) return;
+            trayToggle.Enabled = can && state.installed;
+            trayToggle.Text = state != null && state.enabled ? "关闭联动" : "开启联动";
+            traySnooze.Enabled = can && state.installed && state.enabled && state.mode == "live";
+            traySnooze.Text = Snoozed ? "结束专注" : "专注 30 分钟";
+            trayPause.Enabled = Button("Pause").IsEnabled;
+            trayPause.Text = state != null && state.phase == "waiting" ? "结束等待" : "收起本轮";
         }
 
-        internal BridgeState Execute(BridgeRequest request)
+        private bool Snoozed { get { return state != null && state.snoozeUntil > Now; } }
+        private void Toggle()
         {
-            if (request.Command != "status" && request.Command != "enable" && request.Command != "disable")
-                throw new InvalidOperationException("不支持的桥接命令。");
-            ProcessStartInfo info = new ProcessStartInfo();
-            info.FileName = node;
-            info.Arguments = QuoteArgument(bridge) + " " + request.Command;
-            info.WorkingDirectory = Path.GetDirectoryName(bridge);
-            info.UseShellExecute = false;
-            info.CreateNoWindow = true;
-            info.RedirectStandardOutput = true;
-            info.RedirectStandardError = true;
-            info.StandardOutputEncoding = new UTF8Encoding(false);
-            info.StandardErrorEncoding = new UTF8Encoding(false);
+            if (busy || !valid || state == null || state.foreign) return;
+            if (!state.installed) { Navigate("Apps"); return; }
+            Execute(state.enabled ? "disable" : "enable", null, state.enabled ? "已关闭联动。" : "已开启联动，从下一轮任务生效。");
+        }
+        private void Secondary()
+        {
+            if (state == null || busy || !valid || state.foreign) return;
+            if (!state.enabled || !state.installed || state.mode != "live") { Navigate("Sites"); return; }
+            int minutes = Snoozed ? 0 : 30;
+            Execute("snooze", new { minutes = minutes }, minutes == 0 ? "已结束专注，下一轮恢复联动。" : "已开始 30 分钟专注，期间不会弹窗。");
+        }
+        private void PauseNow()
+        {
+            if (!valid || state == null || state.foreign) return;
+            if (state.phase == "waiting") Execute("pause", null, "已结束等待。下一次提交任务即可联动。");
+            else if (state.phase == "working") Execute("pause", null, "本轮已收起。下次提交任务会恢复。");
+        }
 
-            using (Process process = new Process())
+        internal void Render(Reply next)
+        {
+            if (next == null || next.today == null || next.apps == null || !next.apps.ContainsKey("codex")
+                || !next.apps.ContainsKey("antigravity")) throw new InvalidDataException("状态信息不完整，请重新启动面板。");
+            bool wasPlaying = state != null && state.stage == "playing";
+            state = next;
+            valid = true;
+            Label("Service", next.warning ? "需要检查" : next.running ? "后台已连接" : "后台待命");
+            Get<System.Windows.Shapes.Ellipse>("ServiceDot").Fill = Ink(next.warning ? "#BB5939" : "#C06644");
+            Label("SiteCount", next.siteCount.ToString());
+            Label("TodayCount", next.today.count.ToString());
+            Label("ToggleText", !next.installed ? "接入应用" : next.enabled ? "关闭联动" : "开启联动");
+            bool settings = !next.enabled || !next.installed || next.mode != "live";
+            Label("SecondaryText", settings ? "设置网站" : Snoozed ? "结束专注" : "专注 30 分钟");
+            Get<System.Windows.Shapes.Path>("SecondaryGlyph").Data = Geometry.Parse(settings ?
+                "M12,2 A10,10 0 1 0 12,22 A10,10 0 1 0 12,2 M2,12 H22 M12,2 C6,6 6,18 12,22 C18,18 18,6 12,2" :
+                "M12,2 A10,10 0 1 0 12,22 A10,10 0 1 0 12,2 M12,7 V13 L16,15");
+            Visible("Pause", next.phase == "working" || next.phase == "waiting");
+            Button("Pause").Content = next.phase == "waiting" ? "结束等待" : "收起本轮";
+            Button("Pause").ToolTip = next.phase == "waiting" ? "解除当前会话的联动，不影响原任务  Ctrl+P" : "暂停媒体，收起专用窗口  Ctrl+P";
+            bool active = next.enabled && next.installed && !Snoozed && next.mode == "live";
+            Get<Border>("Hero").Background = Ink(Snoozed ? "#EAE9E0" : active ? "#F4E6D9" : "#EFECE4");
+            Get<System.Windows.Shapes.Ellipse>("StateDot").Fill = Ink(active ? "#BD6040" : "#918675");
+            RenderClock();
+            RenderApps();
+            SetButtons();
+            if (messageUntil == 0) ResetMessage();
+            if (wasPlaying != (next.stage == "playing")) RenderMotion();
+        }
+
+        private void RenderMotion()
+        {
+            TranslateTransform transform = (TranslateTransform)Get<Canvas>("Fish").RenderTransform;
+            bool play = state != null && state.stage == "playing" && page == "Home" && view.IsVisible;
+            if (!play || !SystemParameters.ClientAreaAnimation) { transform.BeginAnimation(TranslateTransform.YProperty, null); return; }
+            transform.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-3, 4, TimeSpan.FromSeconds(1.9)) {
+                AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever,
+                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+            });
+        }
+
+        private void RenderClock()
+        {
+            if (!valid) return;
+            long now = Now;
+            Reply s = state;
+            long elapsed = s.playingSince > 0 ? Math.Max(0, now - s.playingSince) / 1000 : 0;
+            Label("TodayTime", TimeText(s.today.seconds));
+            string title, tag, detail = s.notice;
+            string app = s.provider == "antigravity" ? "Antigravity" : "Codex";
+            if (s.foreign) { tag = "安装目录"; title = "请切换到原副本"; }
+            else if (!s.installed) { tag = "首次使用"; title = "先接入桌面应用"; detail = "选择 Codex 或 Antigravity，让等待任务的时间变成一段小休息。"; }
+            else if (!s.enabled) { tag = "自动联动"; title = "联动已关闭"; detail = "提交任务时不会打开网站。重新开启后，从下一轮任务开始生效。"; }
+            else if (s.mode == "probe") { tag = "仅记录事件"; title = "诊断模式"; detail = "到「应用接入」切换到正式联动，即可自动打开网站。"; }
+            else if (Snoozed) { tag = "暂时不弹窗"; title = "专注中  " + TimeText((s.snoozeUntil - now + 999) / 1000); }
+            else if (s.stage == "delay") { tag = app + " 正在工作"; title = "准备休息  " + TimeText((s.openAt - now + 999) / 1000); }
+            else if (s.stage == "opening") { tag = app + " 正在工作"; title = "正在打开网站"; }
+            else if (s.stage == "playing") {
+                tag = app + " 正在工作";
+                title = "休息中  " + TimeText(elapsed);
+                if (s.limitAt > 0) detail = "最晚 " + TimeText((s.limitAt - now + 999) / 1000) + " 后收起，任务提前结束也会立即收起。";
+            }
+            else if (s.stage == "returning") { tag = "任务状态已更新"; title = "正在收起窗口"; }
+            else if (s.phase == "waiting") { tag = app + " 需要你"; title = "等待你的操作"; }
+            else {
+                tag = "等待下一轮任务"; title = "联动已开启";
+                if (!s.warning && s.siteCount > 0 && (detail ?? "").StartsWith("已开启"))
+                    detail = (s.openDelaySeconds == 0 ? "提交后立即" : "任务持续 " + s.openDelaySeconds + " 秒后") + "打开网站，结束时自动收起。";
+            }
+            Label("Eyebrow", tag);
+            Label("Headline", title);
+            Label("Description", detail);
+            Get<TextBlock>("Description").ToolTip = detail;
+        }
+
+        private void ShowDialog(string title, string body, string ok, Action accept, bool fields = false)
+        {
+            if (dialog || busy) return;
+            previousFocus = Keyboard.FocusedElement;
+            dialog = true;
+            confirm = accept;
+            Label("DialogTitle", title);
+            Label("DialogBody", body);
+            Label("DialogError", "");
+            Visible("DialogBody", !String.IsNullOrWhiteSpace(body));
+            Visible("SiteFields", fields);
+            Button("Confirm").Content = ok;
+            Get<Grid>("MainLayout").IsEnabled = false;
+            Visible("Overlay", true);
+            if (fields) Get<TextBox>("SiteUrl").Focus();
+            else Button("Cancel").Focus();
+        }
+
+        private void Dismiss()
+        {
+            dialog = false;
+            confirm = null;
+            Visible("Overlay", false);
+            Get<Grid>("MainLayout").IsEnabled = true;
+            if (previousFocus != null) Keyboard.Focus(previousFocus);
+            previousFocus = null;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool DestroyIcon(IntPtr handle);
+
+        private System.Drawing.Icon TrayIcon()
+        {
+            DrawingVisual drawing = new DrawingVisual();
+            using (DrawingContext dc = drawing.RenderOpen())
             {
-                process.StartInfo = info;
-                Stopwatch clock = Stopwatch.StartNew();
-                if (!process.Start())
-                    throw new InvalidOperationException("Node 桥接未能启动，请检查启动路径。");
-                Task<string> stdout = process.StandardOutput.ReadToEndAsync();
-                Task<string> stderr = process.StandardError.ReadToEndAsync();
-                // Observe read faults even if a timeout disposes the pipes first.
-                ObserveFault(stdout);
-                ObserveFault(stderr);
-                if (!process.WaitForExit(Remaining(clock, request.Timeout)) ||
-                    !Task.WaitAll(new Task[] { stdout, stderr }, Remaining(clock, request.Timeout)))
+                dc.DrawEllipse(Ink("#FAF5E9"), null, new Point(32, 32), 32, 32);
+                dc.DrawImage(view.Icon, new Rect(5, 10, 54, 42));
+            }
+            RenderTargetBitmap frame = new RenderTargetBitmap(64, 64, 96, 96, PixelFormats.Pbgra32);
+            frame.Render(drawing);
+            PngBitmapEncoder png = new PngBitmapEncoder();
+            png.Frames.Add(BitmapFrame.Create(frame));
+            using (MemoryStream stream = new MemoryStream())
+            {
+                png.Save(stream);
+                stream.Position = 0;
+                using (System.Drawing.Bitmap bitmap = new System.Drawing.Bitmap(stream))
                 {
-                    string stopError = "";
-                    try
-                    {
-                        // Only this invocation's Node process; never its children or other processes.
-                        if (!process.HasExited) process.Kill();
-                    }
-                    catch (Exception ex)
-                    {
-                        stopError = " 无法终止本次桥接：" + ex.Message;
-                    }
-                    throw new TimeoutException("桥接超时，未能确认结果。请点击刷新确认实际状态后重试。" + stopError);
+                    IntPtr handle = bitmap.GetHicon();
+                    try { return (System.Drawing.Icon)System.Drawing.Icon.FromHandle(handle).Clone(); }
+                    finally { DestroyIcon(handle); }
                 }
-                return Parse(stdout.Result, stderr.Result, process.ExitCode, request.Command);
             }
         }
 
-        private static void ObserveFault(Task task)
+        private void InitTray()
         {
-            task.ContinueWith(delegate(Task failed) { GC.KeepAlive(failed.Exception); },
-                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
+            icon = TrayIcon();
+            tray = new Forms.NotifyIcon { Icon = icon, Text = "Codex Moyu · 双击打开面板" };
+            Forms.ContextMenuStrip menu = new Forms.ContextMenuStrip();
+            menu.Items.Add("打开控制面板", null, delegate { Restore(); });
+            menu.Items.Add(new Forms.ToolStripSeparator());
+            trayToggle = new Forms.ToolStripMenuItem("联动开关", null, delegate { Toggle(); });
+            trayPause = new Forms.ToolStripMenuItem("收起本轮", null, delegate { PauseNow(); });
+            traySnooze = new Forms.ToolStripMenuItem("专注 30 分钟", null, delegate { Secondary(); });
+            menu.Items.Add(trayToggle);
+            menu.Items.Add(trayPause);
+            menu.Items.Add(traySnooze);
+            menu.Items.Add(new Forms.ToolStripSeparator());
+            menu.Items.Add("退出面板", null, delegate { Restore(); view.Close(); });
+            tray.ContextMenuStrip = menu;
+            tray.DoubleClick += delegate { Restore(); };
+            SetButtons();
         }
 
-        private static int Remaining(Stopwatch clock, int timeout)
+        private void WindowStateChanged(object sender, EventArgs args)
         {
-            return (int)Math.Max(0L, timeout - clock.ElapsedMilliseconds);
+            if (view.WindowState != WindowState.Minimized || tray == null) return;
+            tray.Visible = true;
+            view.Hide();
+            tick.Stop();
+            poll.Interval = TimeSpan.FromSeconds(8);
+            RenderMotion();
         }
 
-        private static string QuoteArgument(string value)
+        internal void Restore()
         {
-            StringBuilder quoted = new StringBuilder("\"");
-            int slashes = 0;
-            foreach (char c in value)
-            {
-                if (c == '\\') { slashes++; continue; }
-                quoted.Append('\\', c == '"' ? slashes * 2 + 1 : slashes);
-                quoted.Append(c);
-                slashes = 0;
-            }
-            quoted.Append('\\', slashes * 2);
-            return quoted.Append('"').ToString();
+            if (closed) return;
+            if (tray != null) tray.Visible = false;
+            if (!view.IsVisible) view.Show();
+            view.WindowState = WindowState.Normal;
+            view.Activate();
+            tick.Start();
+            poll.Interval = TimeSpan.FromSeconds(3);
+            RenderMotion();
+            Refresh(false);
         }
 
-        private static BridgeState Parse(string output, string stderr, int exitCode, string command)
+        private void Closing(object sender, CancelEventArgs args)
         {
-            Dictionary<string, object> json = null;
-            try { json = new JavaScriptSerializer().DeserializeObject(output.Trim()) as Dictionary<string, object>; }
-            catch (ArgumentException) { }
-            catch (InvalidOperationException) { }
-            object error;
-            string message = json != null && json.TryGetValue("error", out error) ? error as string : null;
-            if (exitCode != 0 || !String.IsNullOrWhiteSpace(message))
-                throw new InvalidOperationException(!String.IsNullOrWhiteSpace(message) ? message :
-                    "桥接执行失败（退出码 " + exitCode + "）。" + ShortDetail(stderr));
-            if (json == null)
-                throw new InvalidOperationException("桥接未返回有效 JSON。请检查 Node 和面板桥接版本。" + ShortDetail(stderr));
-            object enabled, installed, running, mode, phase, notice;
-            if (!json.TryGetValue("enabled", out enabled) || !(enabled is bool) ||
-                !json.TryGetValue("installed", out installed) || !(installed is bool) ||
-                !json.TryGetValue("running", out running) || !(running is bool) ||
-                !json.TryGetValue("mode", out mode) || !(mode is string) ||
-                ((string)mode != "live" && (string)mode != "probe") ||
-                !json.TryGetValue("phase", out phase) || !(phase is string) ||
-                ((string)phase != "working" && (string)phase != "idle" && (string)phase != "waiting") ||
-                !json.TryGetValue("notice", out notice) || !(notice is string) ||
-                !json.TryGetValue("error", out error) || (error != null && !(error is string)))
-                throw new InvalidOperationException("桥接状态字段不完整或格式错误。请更新面板与桥接为同一版本。");
-            if ((command == "enable" && !(bool)enabled) || (command == "disable" && (bool)enabled))
-                throw new InvalidOperationException("桥接返回的开关状态与请求不一致，请刷新确认后重试。");
-            return new BridgeState { Enabled = (bool)enabled, Installed = (bool)installed,
-                Running = (bool)running, Mode = (string)mode, Phase = (string)phase, Notice = (string)notice };
+            if (allowClose) return;
+            if (dialog) { args.Cancel = true; Dismiss(); return; }
+            if (busy) { args.Cancel = true; Feedback("正在保存或检查设置，请等操作完成后再关闭。"); return; }
+            if (!dirty) return;
+            args.Cancel = true;
+            ShowDialog("放弃未保存的更改？", "网站和联动偏好还有更改未保存。取消后可以按 Ctrl+S 保存。", "放弃并关闭", delegate {
+                Dismiss();
+                allowClose = true;
+                view.Close();
+            });
         }
 
-        private static string ShortDetail(string value)
+        public void Dispose()
         {
-            value = (value ?? "").Trim();
-            return value.Length > 240 ? value.Substring(0, 240) + "…" : value;
-        }
-    }
-
-    internal sealed class ControlPanel : Form
-    {
-        private static readonly Color Teal = Color.FromArgb(25, 83, 78);
-        private static readonly Color Muted = Color.FromArgb(109, 114, 109);
-        private static readonly Color Paper = Color.FromArgb(248, 246, 239);
-        private readonly PanelBridge bridge;
-        private readonly BackgroundWorker worker = new BackgroundWorker();
-        private readonly Timer timer = new Timer();
-        private readonly ToolTip hints = new ToolTip();
-        private readonly List<Font> fonts = new List<Font>();
-        private readonly Label status;
-        private readonly Label notice;
-        private readonly Button toggle;
-        private readonly Button refresh;
-        private BridgeState state;
-        private bool statusValid;
-        private bool switching;
-        private string queuedToggle;
-        private string activeCommand;
-        private string switchError;
-        private Stopwatch switchClock;
-
-        internal ControlPanel(string node, string script)
-        {
-            bridge = new PanelBridge(node, script);
-            SuspendLayout();
-            Name = "MoyuControlPanel";
-            AccessibleName = Name;
-            Text = "Codex Moyu · 联动开关";
-            Font = MakeFont(10F, FontStyle.Regular);
-            AutoScaleDimensions = new SizeF(96F, 96F);
-            AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(520, 410);
-            BackColor = Paper;
-            ForeColor = Teal;
-            FormBorderStyle = FormBorderStyle.FixedSingle;
-            MaximizeBox = false;
-            StartPosition = FormStartPosition.CenterScreen;
-
-            AddLabel("本机专用窗口", 32, 22, 456, 22, 9F, Muted, FontStyle.Regular);
-            AddLabel("摸鱼联动", 30, 49, 458, 51, 26F, Teal, FontStyle.Bold);
-            status = AddLabel("正在读取状态…", 32, 112, 246, 34, 11F, Muted, FontStyle.Bold);
-            status.Name = "SwitchStatus";
-            status.AccessibleName = status.Name;
-            status.BackColor = Color.FromArgb(233, 233, 225);
-            status.TextAlign = ContentAlignment.MiddleCenter;
-            refresh = AddButton("刷新状态", "RefreshStatus", 388, 112, 100, 34, 9F);
-            refresh.BackColor = Paper;
-            refresh.ForeColor = Teal;
-            refresh.FlatAppearance.BorderSize = 1;
-            refresh.FlatAppearance.BorderColor = Color.FromArgb(207, 216, 204);
-            refresh.TabIndex = 1;
-            refresh.Click += delegate { RefreshStatus(true); };
-
-            toggle = AddButton("等待状态确认", "ToggleMoyu", 32, 168, 456, 64, 15F);
-            toggle.BackColor = Teal;
-            toggle.ForeColor = Color.White;
-            toggle.TabIndex = 0;
-            toggle.Enabled = false;
-            toggle.Click += ToggleClick;
-            AddLabel("关闭：暂停并收起专用娱乐窗口。\r\n开启：从下一次 Prompt 生效。",
-                32, 246, 456, 45, 10F, Muted, FontStyle.Regular);
-            notice = AddLabel("正在连接本机联动状态…", 32, 299, 456, 53, 9F, Muted, FontStyle.Regular);
-            notice.Name = "SwitchNotice";
-            notice.AccessibleName = notice.Name;
-            notice.AutoEllipsis = true;
-            Label line = AddLabel("", 32, 364, 456, 1, 9F, Muted, FontStyle.Regular);
-            line.BackColor = Color.FromArgb(222, 225, 215);
-            AddLabel("关掉这个面板不会改变开关状态。仅控制本机专用窗口。",
-                32, 377, 456, 22, 9F, Muted, FontStyle.Regular);
-
-            worker.DoWork += delegate(object sender, DoWorkEventArgs args)
-            {
-                args.Result = bridge.Execute((BridgeRequest)args.Argument);
-            };
-            worker.RunWorkerCompleted += CommandCompleted;
-            timer.Interval = 2000;
-            timer.Tick += delegate { RefreshStatus(false); };
-            Shown += delegate { RefreshStatus(false); };
-            FormClosing += PanelClosing;
-            ResumeLayout(false);
-        }
-
-        private Font MakeFont(float size, FontStyle style)
-        {
-            Font font = new Font("Microsoft YaHei UI", size, style, GraphicsUnit.Point);
-            fonts.Add(font);
-            return font;
-        }
-
-        private Label AddLabel(string text, int x, int y, int width, int height, float size, Color color, FontStyle style)
-        {
-            Label label = new Label { Text = text, Bounds = new Rectangle(x, y, width, height),
-                Font = MakeFont(size, style), ForeColor = color, UseMnemonic = false };
-            Controls.Add(label);
-            return label;
-        }
-
-        private Button AddButton(string text, string id, int x, int y, int width, int height, float size)
-        {
-            Button button = new Button { Name = id, AccessibleName = id, Text = text,
-                Bounds = new Rectangle(x, y, width, height), Font = MakeFont(size, FontStyle.Bold),
-                FlatStyle = FlatStyle.Flat, UseVisualStyleBackColor = false, UseMnemonic = false };
-            button.FlatAppearance.BorderSize = 0;
-            Controls.Add(button);
-            return button;
-        }
-
-        private void RefreshStatus(bool manual)
-        {
-            if (worker.IsBusy || switching) return;
-            if (manual) switchError = null;
-            StartCommand("status", 5000);
-        }
-
-        private void StartCommand(string command, int timeout)
-        {
-            timer.Stop();
-            activeCommand = command;
-            worker.RunWorkerAsync(new BridgeRequest { Command = command, Timeout = timeout });
-        }
-
-        private void ToggleClick(object sender, EventArgs args)
-        {
-            if (switching || !statusValid || state == null) return;
-            switching = true;
-            switchClock = Stopwatch.StartNew();
-            queuedToggle = state.Enabled ? "disable" : "enable";
-            switchError = null;
-            RenderButtons();
-            ShowNotice("正在切换，请稍候（最多 25 秒）。完成前请勿关闭面板。", false);
-            if (!worker.IsBusy) StartToggle();
-        }
-
-        private void StartToggle()
-        {
-            string command = queuedToggle;
-            queuedToggle = null;
-            StartCommand(command, (int)Math.Max(1L, 25000L - switchClock.ElapsedMilliseconds));
-        }
-
-        private void CommandCompleted(object sender, RunWorkerCompletedEventArgs args)
-        {
-            if (IsDisposed || Disposing) return;
-            bool wasToggle = activeCommand != "status";
-            if (args.Error != null)
-            {
-                bool failedSwitch = wasToggle || switching;
-                statusValid = false;
-                switching = false;
-                queuedToggle = null;
-                string text = (failedSwitch ? "切换未能确认：" : "刷新失败：") + args.Error.Message +
-                    " 请检查启动路径/桥接后点击刷新，确认实际状态再重试。";
-                if (failedSwitch) switchError = text;
-                RenderState();
-                ShowNotice(text, true);
-            }
-            else
-            {
-                state = (BridgeState)args.Result;
-                statusValid = true;
-                if (wasToggle) switching = false;
-                RenderState();
-                if (queuedToggle != null)
-                {
-                    StartToggle();
-                    return;
-                }
-                ShowNotice(String.IsNullOrEmpty(switchError) ? StateNotice() : switchError + " " + StateNotice(),
-                    !String.IsNullOrEmpty(switchError));
-            }
-            RenderButtons();
-            timer.Start();
-        }
-
-        private void RenderState()
-        {
-            status.Text = state == null ? "状态未知" :
-                (state.Enabled ? "已开启" : "已关闭") + (statusValid ? "" : " · 上次确认");
-            status.ForeColor = state != null && state.Enabled ? Teal : Muted;
-            status.BackColor = state != null && state.Enabled ?
-                Color.FromArgb(222, 238, 227) : Color.FromArgb(233, 233, 225);
-        }
-
-        private void RenderButtons()
-        {
-            toggle.Text = switching ? "正在切换…" : state == null ? "等待状态确认" :
-                state.Enabled ? "关闭摸鱼联动" : "开启摸鱼联动";
-            toggle.Enabled = statusValid && !switching;
-            toggle.BackColor = toggle.Enabled ? Teal : Color.FromArgb(221, 227, 219);
-            refresh.Enabled = !switching;
-        }
-
-        private string StateNotice()
-        {
-            string text = state.Notice.Trim();
-            if (text.Length != 0) return text;
-            if (!state.Installed) text = "尚未安装联动，请先完成 Codex-Moyu 安装。";
-            if (state.Mode == "probe") text += " 当前为诊断模式，不会控制娱乐窗口。";
-            if (text.Length != 0) return text.Trim();
-            if (!state.Running) return "后台当前未运行。";
-            return state.Phase == "working" ? "后台工作中。" :
-                state.Phase == "waiting" ? "后台等待中。" : "后台空闲中。";
-        }
-
-        private void ShowNotice(string text, bool error)
-        {
-            notice.Text = text;
-            notice.AccessibleDescription = text;
-            notice.ForeColor = error ? Color.FromArgb(149, 66, 44) : Muted;
-            hints.SetToolTip(notice, text);
-        }
-
-        private void PanelClosing(object sender, FormClosingEventArgs args)
-        {
-            if (worker.IsBusy || switching)
-            {
-                args.Cancel = true;
-                ShowNotice(switching ? "正在切换，暂不能关闭。请等待本次操作完成后再关闭（最多 25 秒）。" :
-                    "正在读取状态，暂不能关闭。请等待读取完成后再关闭（最多 5 秒）。", false);
-                return;
-            }
-            timer.Stop();
-        }
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing)
-            {
-                timer.Dispose();
-                worker.Dispose();
-                hints.Dispose();
-            }
-            base.Dispose(disposing);
-            if (disposing) foreach (Font font in fonts) font.Dispose();
+            closed = true;
+            poll.Stop();
+            tick.Stop();
+            if (tray != null) { tray.Visible = false; tray.ContextMenuStrip.Dispose(); tray.Dispose(); }
+            if (icon != null) icon.Dispose();
         }
     }
 }

@@ -1,0 +1,200 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+namespace CodexMoyu
+{
+    internal static class PanelSmoke
+    {
+        private static Window window;
+        private static ControlPanel panel;
+        private static PanelBridge bridge;
+        private static string directory;
+        private static int exit = 1;
+        private static T Get<T>(string name) where T : FrameworkElement { return (T)window.FindName(name); }
+        private static string Text(string name) { return Get<TextBlock>(name).Text; }
+        private static void Check(bool success, string label)
+        {
+            if (!success) throw new Exception("Failed: " + label + ", " + Text("Feedback"));
+        }
+        private static void Click(Button button)
+        {
+            Check(button.IsEnabled && button.IsVisible, "enabled " + button.Name);
+            button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        }
+        private static void Click(string name) { Click(Get<Button>(name)); }
+        private static async Task Wait(Func<bool> check, string label)
+        {
+            for (int n = 0; n < 150; n++)
+            {
+                if (check()) return;
+                await Task.Delay(40);
+            }
+            Check(false, label);
+        }
+        private static void Shot(string name, double scale = 1)
+        {
+            window.UpdateLayout();
+            FrameworkElement content = (FrameworkElement)window.Content;
+            int w = (int)Math.Round(content.ActualWidth * scale), h = (int)Math.Round(content.ActualHeight * scale);
+            RenderTargetBitmap image = new RenderTargetBitmap(w, h, 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+            image.Render(content);
+            PngBitmapEncoder encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(image));
+            using (Stream file = File.Create(Path.Combine(directory, name + ".png"))) encoder.Save(file);
+        }
+
+        private static async Task Page(string name)
+        {
+            Get<RadioButton>("Nav" + name).IsChecked = true;
+            await Task.Delay(250);
+            Check(Get<Grid>(name).IsVisible, "navigate " + name);
+        }
+
+        private static IEnumerable<GlyphTypeface> DrawnFaces(Drawing drawing)
+        {
+            GlyphRunDrawing glyphs = drawing as GlyphRunDrawing;
+            if (glyphs != null) yield return glyphs.GlyphRun.GlyphTypeface;
+            DrawingGroup group = drawing as DrawingGroup;
+            if (group == null) yield break;
+            foreach (Drawing child in group.Children)
+                foreach (GlyphTypeface face in DrawnFaces(child)) yield return face;
+        }
+
+        private static void CheckFonts()
+        {
+            window.UpdateLayout();
+            string[] files = new[] { "Headline", "TodayTime", "Description", "Version" }
+                .SelectMany(name => DrawnFaces(VisualTreeHelper.GetDrawing(Get<TextBlock>(name))))
+                .Select(face => face.FontUri.LocalPath).Distinct().ToArray();
+            Console.WriteLine("Drawn typefaces: " + String.Join(", ", files.Select(Path.GetFileName)));
+            Check(files.Any(f => Path.GetFileName(f).StartsWith("MoyuSerif-", StringComparison.OrdinalIgnoreCase)), "bundled Chinese typeface");
+            if (File.Exists(Path.Combine(directory, "app", "fonts", "AnthropicSerif.ttf")))
+                Check(files.Any(f => Path.GetFileName(f).Equals("AnthropicSerif.ttf", StringComparison.OrdinalIgnoreCase)), "bundled Anthropic Serif");
+        }
+
+        private static async Task Run()
+        {
+            await Wait(() => Get<Button>("Toggle").IsEnabled, "initial status");
+            Check(Text("Headline") == "联动已关闭", "initial switch");
+            Shot("off");
+            Click("Toggle");
+            await Wait(() => Text("Headline") == "联动已开启", "enable");
+            Reply snapshot = await bridge.Call("status");
+            Check(snapshot.enabled, "read persisted toggle");
+            Check(snapshot.apps["codex"].complete && snapshot.apps["antigravity"].complete, "provider registrations");
+            await Page("Apps");
+            await Page("Home");
+            snapshot.today = new Today { count = 3, seconds = 495 };
+            panel.Render(snapshot);
+            Shot("overview");
+            CheckFonts();
+            Shot("overview-150", 1.5);
+            snapshot.stage = "playing"; snapshot.phase = "working"; snapshot.provider = "antigravity";
+            snapshot.playingSince = (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds - 66000;
+            snapshot.notice = "Antigravity 正在工作，任务结束后会收起专用窗口。";
+            panel.Render(snapshot);
+            Shot("playing");
+            snapshot.stage = snapshot.phase = "waiting";
+            panel.Render(snapshot);
+            Check(Get<Button>("Pause").Content.ToString() == "结束等待", "release waiting turn");
+            Check(Get<Button>("Pause").IsVisible, "active pause");
+            panel.Render(await bridge.Call("status"));
+            Click("Secondary");
+            await Wait(() => Text("Headline").Contains("专注中"), "snooze");
+            Shot("snooze");
+            Click("Secondary");
+            await Wait(() => Text("Headline") == "联动已开启", "resume");
+            await Page("Sites");
+            await Wait(() => Get<StackPanel>("SiteList").Children.Count == 3, "load sites");
+            Shot("sites");
+            StackPanel rows = Get<StackPanel>("SiteList");
+            Border second = (Border)rows.Children[1];
+            DockPanel row = (DockPanel)second.Child;
+            StackPanel actions = (StackPanel)row.Children[1];
+            Click((Button)actions.Children[3]);
+            Check(rows.Children.Count == 2 && Get<Button>("UndoRemove").IsVisible, "remove and offer undo");
+            Click("UndoRemove");
+            Check(rows.Children.Count == 3 && !Get<Button>("UndoRemove").IsVisible, "restore site");
+            Click("AddSite");
+            Get<TextBox>("SiteUrl").Text = "www.douyin.com";
+            Click("Confirm");
+            Check(Text("DialogError").Contains("已经"), "inline duplicate validation");
+            Shot("duplicate");
+            Get<TextBox>("SiteUrl").Text = "example.com/demo?item=1&color=red";
+            Get<TextBox>("SiteName").Text = "我的示例网站";
+            Click("Confirm");
+            Check(Get<StackPanel>("SiteList").Children.Count == 4, "add site");
+            await Page("Options");
+            Shot("unsaved");
+            Click("DelayUp");
+            Get<RadioButton>("ModeRotate").IsChecked = true;
+            Get<TextBox>("LimitMinutes").Text = "10";
+            Click("Save");
+            await Wait(() => Get<TextBlock>("DirtyMark").Visibility == Visibility.Collapsed, "save");
+            Settings result = (await bridge.Call("settings")).settings;
+            Check(result.sites.Count == 4 && result.sites[3].name == "我的示例网站" &&
+                result.sites[1].name == "哔哩哔哩" && result.sites[1].enabled && result.openDelaySeconds == 6 && result.siteMode == "rotate" && result.maxBreakMinutes == 10, "saved preferences");
+            Click("LimitDown"); Click("Revert"); Click("Confirm");
+            await Wait(() => Get<TextBox>("LimitMinutes").Text == "10", "revert");
+            Shot("options");
+            await Page("Apps");
+            Shot("apps");
+            await Page("History");
+            panel.RenderHistory(new List<Activity> {
+                new Activity { at = DateTimeOffset.Now.ToString("o"), kind = "break_end", provider = "antigravity", durationSeconds = 88 },
+                new Activity { at = DateTimeOffset.Now.ToString("o"), kind = "hook", provider = "antigravity", @event = "Stop" },
+                new Activity { at = DateTimeOffset.Now.AddMinutes(-2).ToString("o"), kind = "break_start", provider = "antigravity" },
+            });
+            Shot("history");
+            await Page("Home");
+            window.Width = 720; window.Height = 505;
+            await Task.Delay(120);
+            Shot("compact");
+            Click("Toggle");
+            await Wait(() => Text("Headline") == "联动已关闭", "disable");
+            Console.WriteLine("PASS: WPF rendering, navigation, switch, snooze, duplicate rejection, edit, save and revert.");
+            exit = 0;
+        }
+
+        [STAThread]
+        public static int Main(string[] args)
+        {
+            Console.OutputEncoding = new UTF8Encoding(false);
+            try
+            {
+                directory = args[2];
+                Application app = new Application();
+                window = PanelProgram.Load(args[1]);
+                window.ShowActivated = false;
+                window.ShowInTaskbar = false;
+                window.WindowStartupLocation = WindowStartupLocation.Manual;
+                window.Left = -30000;
+                window.Top = -30000;
+                using (bridge = new PanelBridge(args[0], args[1]))
+                using (panel = new ControlPanel(window, bridge))
+                {
+                    window.ContentRendered += async delegate {
+                        try { await Run(); }
+                        catch (Exception error) { Console.WriteLine(error); }
+                        finally { app.Shutdown(); }
+                    };
+                    app.DispatcherUnhandledException += delegate(object sender, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e) {
+                        Console.WriteLine(e.Exception); e.Handled = true; exit = 1; app.Shutdown();
+                    };
+                    app.Run(window);
+                }
+            }
+            catch (Exception error) { Console.WriteLine(error); }
+            return exit;
+        }
+    }
+}

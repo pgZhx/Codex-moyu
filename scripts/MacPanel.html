@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Codex Moyu</title>
+<style>
+/*BUNDLED_FONTS*/
+:root{
+  color-scheme:light;
+  --serif:'Moyu Anthropic','Anthropic Serif Web','Anthropic Serif Web Display Light','Anthropic Serif','Moyu Serif',Georgia,'Noto Serif SC','Source Han Serif SC','Songti SC',SimSun,serif;
+  --ink:#302e2a;--accent:#a7492c;--clay:#b4502f;--on-clay:#fff;--muted:#6b665e;--line:#e3dfd6;
+  --paper:#faf9f5;--surface:#fffefa;--wash:#f4e6d9;--off:#efece4;--alert:#a13c30;--ok:#994b2d;
+  --side:#f0eee7;--hover:#e9e6de;--selected:#f0dacb;--selection-ink:#843a21;--detail:#5f5449;--dot:#bd6040;
+}
+*{box-sizing:border-box}
+body{margin:0;accent-color:var(--clay);display:grid;grid-template-columns:202px 1fr;height:100vh;background:var(--paper);font:500 14px/1.6 var(--serif);color:var(--ink);user-select:none}
+button,input{font:inherit;color:inherit;caret-color:var(--accent)}
+button{border-radius:10px;cursor:pointer;border:1px solid var(--line);background:var(--surface);font-weight:550;padding:8px 15px;white-space:nowrap;transition:filter .13s,transform .13s}
+button:hover:not(:disabled){filter:brightness(.95)}
+button:active:not(:disabled){transform:translateY(1px)}
+button:focus-visible,input:focus-visible{outline:3px solid #ce7853;outline-offset:2px}
+button:disabled{opacity:.48;cursor:default}
+button.primary{background:var(--clay);color:var(--on-clay);border-color:transparent}
+button.link,.icon{background:none;border-color:transparent;color:var(--accent);padding:6px}
+button.link:hover,.icon:hover{background:#a48a731c}
+.danger,button.danger{color:var(--alert)}
+small,.muted{font-size:13px;color:var(--muted)}
+h1,h2,h3,p{margin:0}
+h1{font-size:25px;letter-spacing:.3px }h2{font-size:31px;line-height:1.35;margin:7px 0}h3{font-size:17px}
+strong,h1,h2,h3,button{font-weight:600}
+aside{background:var(--side);border-right:1px solid var(--line);color:var(--ink);display:flex;flex-direction:column;min-height:0;padding:0 14px 22px}
+.brand{display:flex;align-items:center;gap:9px;height:100px;padding-left:6px;font-size:19px;font-weight:600;letter-spacing:-.3px;white-space:nowrap}
+nav{display:grid;gap:6px}
+nav button{color:var(--ink);font-size:15px;font-weight:500;text-align:left;display:flex;align-items:center;gap:16px;padding:11px 15px;background:none;border:none;height:46px}
+nav button[aria-current=true]{background:var(--selected);color:var(--selection-ink);font-weight:600}
+nav button[aria-current=true]:after{content:"";width:6px;height:6px;margin-left:auto;border-radius:50%;background:var(--dot)}
+nav button:not([aria-current=true]):hover{background:var(--hover)}
+aside footer{margin:auto 10px 0;color:var(--muted);font-size:12px;border-top:1px solid var(--line);padding-top:18px}
+#service{font-size:13px;color:var(--ink);margin-bottom:6px}
+#service.dot:before{background:var(--dot)}
+.dot:before{content:"";width:8px;height:8px;display:inline-block;vertical-align:1px;background:var(--ok);margin-right:8px;border-radius:50%}
+svg{display:block;flex:none}
+main{display:flex;flex-direction:column;min-height:0;min-width:0;padding:0 32px}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{min-height:80px}
+header .row{gap:15px}
+#page{min-height:0;flex:1;overflow-y:auto;scrollbar-width:thin}
+#feedback{flex:none;min-height:48px;display:flex;align-items:center;font-size:12px;line-height:1.55;padding:4px 0;overflow-wrap:anywhere}
+.card,dialog{border:1px solid var(--line);background:var(--surface);border-radius:14px}
+.hero{position:relative;overflow:hidden;border-radius:16px;padding:25px 28px;display:flex;flex-direction:column;align-items:flex-start;min-height:226px;isolation:isolate;background:var(--wash)}
+.hero.off{background:var(--off)}
+.hero #tag{color:var(--accent);font-size:13px;font-weight:550}
+.hero #tag:before{background:currentColor}
+.hero p{width:57%;max-width:365px;margin-bottom:13px;line-height:1.65;color:var(--detail)}
+.hero .row{margin-top:auto;justify-content:flex-start;flex-wrap:wrap}
+.hero button{padding:10px 16px;display:flex;align-items:center;gap:8px;border:none}
+#fishArt{position:absolute;bottom:0;right:0;width:45%;height:100%;z-index:-1}
+.playing #fish{animation:drift 3.4s ease-in-out infinite alternate}
+@keyframes drift{from{transform:translateY(-3px)}to{transform:translateY(5px)}}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);padding:17px 0;margin:17px 0 13px}
+.stats>div,.stats>button{padding:0 0 0 25px;line-height:1.45;text-align:left}
+.stats>button{border-radius:0;border:0;border-left:1px solid var(--line);font-weight:500}
+.stats>button:focus-visible{outline-offset:-2px}
+.stats>div+div{border-left:1px solid var(--line)}
+.stats b{font-size:28px;font-weight:500;margin-right:7px;font-variant-numeric:tabular-nums}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-top:10px}
+.app{display:flex;align-items:center;gap:14px;text-align:left;padding:17px 20px;flex-wrap:nowrap;font-size:17px}
+.app .appName{flex:1;font-size:19px}
+.app small,.option small,.site small{font-weight:400;display:block;line-height:1.5;margin-top:3px}
+.badge{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;flex-shrink:0;background:#463f37;color:white;font-weight:650;font-size:17px}
+.ag{background:#f5e5d9;color:#b35b39}
+.enabled{color:var(--ok)}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0 17px}
+.toolbar button{padding:5px 11px;font-size:13px;font-weight:450}
+.site{padding:13px 16px;margin-bottom:8px;gap:13px}
+.site .badge{background:#f3dfd2;color:#934932}
+.site:nth-child(2n) .badge{background:#f0e6d7;color:#805b3c}
+.site:nth-child(3n) .badge{background:#e9e2db;color:#775449}
+.site .name{flex:1;min-width:0;cursor:pointer;text-align:left;background:transparent;border:0;padding:0}
+.site .name small,.site .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.site .row{gap:2px}
+.site .icon{color:var(--muted)}
+.site .danger{color:var(--alert)}
+.toggle{position:relative;border-radius:18px;width:42px;height:24px;flex:none;padding:0;background:#a7a299;border:none}
+.toggle:after{position:absolute;content:"";background:#fff;width:18px;height:18px;left:3px;top:3px;border-radius:50%;transition:transform .18s}
+.toggle[aria-checked=true]{background:var(--clay)}
+.toggle[aria-checked=true]:after{transform:translateX(18px)}
+#edit{padding-top:14px}
+[hidden]{display:none!important}
+.options{padding:0 22px;margin-bottom:16px}
+.options:last-child{margin-bottom:0}
+.option{padding:14px 0;min-height:81px}
+.option+.option,.event+.event{border-top:1px solid var(--line)}
+.segment{display:flex;gap:1px;padding:3px;border-radius:10px;background:var(--paper)}
+.segment button{border:1px solid transparent;padding:6px 12px;font-size:13px;font-weight:450;color:var(--muted);background:none;border-radius:8px}
+.segment button[aria-pressed=true]{background:var(--surface);border-color:#deb7a3;color:var(--accent);font-weight:600}
+input{border:1px solid var(--line);border-radius:8px;background:var(--paper);padding:9px 12px;width:100%;user-select:text}
+input[type=number]{width:84px;text-align:center;padding:7px;font-weight:550;font-size:16px}
+.unit{width:32px}
+.connect{padding:19px 22px;margin-top:14px}
+.connect .app{padding:0}
+.connect p{margin:13px 0 17px}
+.connect .row:last-child{justify-content:flex-start;flex-wrap:wrap}
+.event{display:grid;grid-template-columns:110px 125px 1fr;align-items:center;padding:14px 0}
+dialog{width:458px;color:var(--ink);padding:26px;box-shadow:0 18px 44px #38281720}
+dialog::backdrop{background:#2925206d}
+dialog h3{font-size:20px;margin-bottom:12px}
+dialog label{display:grid;gap:6px;margin:16px 0 8px;font-weight:550}
+dialog .row{margin-top:22px;justify-content:flex-end}
+dialog p{overflow-wrap:anywhere}
+#formError{margin-top:8px;font-size:13px}
+@media(max-width:860px){body{grid-template-columns:165px 1fr}.brand{font-size:16px;padding-left:2px}aside{padding:0 9px 18px}nav button{gap:11px}main{padding:0 18px}.app{padding:15px 12px;gap:10px}.hero{padding:20px}.option{flex-wrap:wrap}.hero button{padding:9px 10px}.site{padding:12px;gap:6px}.stats>div,.stats>button{padding-left:16px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(prefers-color-scheme:dark){
+  :root{color-scheme:dark;--ink:#f2efe8;--accent:#edaa8a;--clay:#e49977;--on-clay:#301d14;--muted:#c1b9ae;
+    --line:#4d4840;--paper:#292724;--surface:#322f2b;--wash:#49372d;--off:#3b3731;--alert:#ffab9b;--ok:#efb395;
+    --side:#23211f;--hover:#37332f;--selected:#54392c;--selection-ink:#ffceaf;--detail:#ded1c3;--dot:#e49977}
+  #fishArt>circle{opacity:.1}
+  #fish path.music{stroke:#ecc19e}
+  #fish g.music{fill:#ecc19e}
+  .badge{background:#e4d9c7;color:#443b33}
+  .ag{background:#593d30;color:#f1ac88}
+  .segment button[aria-pressed=true]{border-color:#88543c}
+  .toggle[aria-checked=true]:after{background:#3d2a21}
+}
+</style>
+</head>
+<body>
+<aside>
+<div class="brand"><svg width="38" height="35" viewBox="0 0 50 40" aria-hidden="true">
+<path fill="#c46645" d="M3 24Q15 3 34 16L46 7Q43 22 47 35L34 29Q14 44 3 24Z"/><path fill="#f6c5a5" d="M18 24Q30 18 29 27Q28 33 18 24Z"/>
+<circle cx="13" cy="22" r="2.5" fill="#342720"/><g fill="#c46645"><circle cx="5" cy="12" r="3.5"/><circle cx="12" cy="5" r="2.5"/></g></svg>Codex Moyu</div>
+<nav aria-label="主导航"></nav>
+<footer><div id="service" class="dot">正在读取状态</div>仅在本机运行<br>macOS · 测试版</footer>
+</aside>
+<main>
+<header><h1>联动概览</h1><div class="row"><small id="pending" hidden>有未保存的更改</small><button id="refresh" class="icon" data-action="refresh" aria-label="刷新" title="刷新状态 ⌘R"></button></div></header>
+<section id="page"></section>
+<div class="row" id="edit" hidden><small>网站与偏好一起保存，下一轮生效。</small><div class="row"><button class="link" data-action="revert">重新载入</button><button class="primary" id="save" data-action="save">保存更改</button></div></div>
+<div role="status" class="muted" id="feedback"></div>
+</main>
+<dialog id="dialog"><form id="form">
+<h3></h3><p class="muted"></p>
+<div id="fields" hidden><label>网站名称（可选）<input id="name" maxlength="100" autocomplete="off"></label>
+<label>完整网址<input id="url" maxlength="4096" placeholder="https://example.com/" autocomplete="off"></label>
+<small>输入域名会自动补上 https://。</small></div>
+<div id="formError" role="alert" class="danger"></div>
+<div class="row"><button type="button" id="cancel">取消</button><button class="primary" id="ok">确认</button></div>
+</form></dialog>
+<template id="art">
+<svg id="fishArt" viewBox="0 0 294 226" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
+<defs><linearGradient id="water"><stop stop-color="#b99476" stop-opacity="0"/><stop offset=".32" stop-color="#b99476" stop-opacity=".35"/></linearGradient>
+<linearGradient id="gold" x2=".6" y2="1"><stop stop-color="#f0b184"/><stop offset=".6" stop-color="#dc8459"/><stop offset="1" stop-color="#c16942"/></linearGradient></defs>
+<circle cx="150" cy="112" r="99" fill="white" opacity=".25"/><circle cx="150" cy="112" r="79" fill="white" opacity=".22"/>
+<path fill="url(#water)" d="M0 170C70 142 113 180 170 160S217 171 294 149V226H0Z"/>
+<path fill="url(#water)" opacity=".6" d="M0 185Q80 208 160 185T294 179V226H0Z"/>
+<path fill="url(#water)" opacity=".7" d="M0 205Q66 193 157 205T294 199V226H0Z"/>
+<ellipse cx="146" cy="184" rx="80" ry="6" fill="#946146" opacity=".14"/>
+<path fill="white" d="M42 88Q43 100 52 101Q43 102 42 114Q40 102 31 101Q41 99 42 88M228 38Q230 47 237 48Q229 49 228 58Q226 49 219 48Q226 47 228 38M246 122Q247 128 253 129Q247 130 246 137Q245 130 239 129Q245 128 246 122"/>
+<circle cx="68" cy="73" r="7" fill="none" stroke="white" stroke-width="2"/><circle cx="50" cy="52" r="4" fill="white"/>
+<g id="fish"><g transform="rotate(-7 140 110)" stroke-linecap="round" stroke-linejoin="round">
+<path fill="#bb5f3e" d="M113 78C112 52 133 45 158 53Q168 56 175 52Q179 71 158 81Z M178 108Q203 85 216 85Q231 83 226 96L218 113Q217 116 225 128C235 146 203 142 182 122Z"/>
+<path d="M207 102Q215 96 219 95M208 126L218 132" stroke="#e9a77e" stroke-width="4"/>
+<path fill="url(#gold)" d="M74 107C76 61 148 45 183 84Q200 102 199 118Q177 161 124 160C92 159 70 139 74 107Z"/>
+<path fill="#fae4cc" d="M73 112Q103 109 130 135Q150 150 175 143Q156 159 126 160Q76 158 73 112Z"/>
+<path fill="#f0b78b" stroke="#be6243" stroke-width="2" d="M155 116Q180 111 183 127C185 139 163 139 153 123"/>
+<ellipse fill="#cb684b" cx="128" cy="120" rx="9" ry="5"/><ellipse fill="#cb684b" cx="91" cy="116" rx="7" ry="4"/>
+<path fill="none" stroke="#683b2d" stroke-width="3" d="M97 117Q101 125 110 118"/>
+<path fill="#403c38" stroke="#403c38" stroke-width="3" d="M69 89C76 85 92 85 100 91L101 97Q96 115 80 109Q73 107 69 89ZM109 92C117 89 144 94 148 98Q145 121 123 117Q110 115 109 92ZM99 94Q103 92 111 97M146 99L161 103"/>
+<path stroke="#a29b90" stroke-width="3" d="M78 99L85 91M119 106L127 97M127 108L134 100"/>
+<path d="M106 66C134 44 174 65 170 101" fill="none" stroke="#35342f" stroke-width="9"/>
+<path d="M110 63C138 47 171 70 168 91" fill="none" stroke="#ab795d" stroke-width="4"/>
+<rect x="154" y="88" width="24" height="34" rx="11" fill="#454239"/><rect x="161" y="91" width="18" height="28" rx="9" fill="#95624b"/>
+</g><path class="music" stroke="#8d523a" stroke-width="4" fill="none" d="M192 67V50L209 45V60"/><g fill="#8d523a" class="music"><ellipse cx="188" cy="67" rx="6" ry="4"/><ellipse cx="205" cy="60" rx="6" ry="4"/></g></g>
+</svg></template>
+<script>
+'use strict';
+
+const $ = selector => document.querySelector(selector);
+const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
+  '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;',
+})[ch]);
+const glyphs = {
+  home:'M3 10L12 3 21 10V21H15V14H9V21H3Z',
+  sites:'M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2M2 12H22M12 2C6 6 6 18 12 22C18 18 18 6 12 2',
+  prefs:'M2 6H5M11 6H22M5 6A3 3 0 1 0 11 6A3 3 0 1 0 5 6M2 18H13M19 18H22M13 18A3 3 0 1 0 19 18A3 3 0 1 0 13 18',
+  apps:'M8 15L15 8M8 9L5 12C-2 19 6 25 12 19L15 16M15 14L19 10C25 4 18-2 12 4L9 7',
+  events:'M3 11A9 9 0 1 1 6 19M3 5V11H9M12 7V13L16 15',
+  refresh:'M20 8A9 9 0 1 0 20 16M20 2V8H14',power:'M12 2V11M6 5A9 9 0 1 0 18 5',
+  clock:'M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2M12 6V13L16 15',
+  up:'M4 13L12 5 20 13M12 5V21',down:'M4 11L12 19 20 11M12 19V3',
+  edit:'M3 21L8 20 21 7 17 3 4 16ZM14 6L18 10',remove:'M3 6H21M8 6V3H16V6M6 9L7 21H17L18 9M10 10V17M14 10V17',
+  next:'M9 5L16 12 9 19',codex:'M3 5L10 12 3 19M13 19H22',antigravity:'M2 20C8 19 8 5 12 5S17 19 22 20',
+};
+const icon = (name, size=18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${size > 20 ? 3 : 1.8}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${glyphs[name]}"/></svg>`;
+const pages = { home:'联动概览', sites:'休息网站', prefs:'联动偏好', apps:'应用接入', events:'最近活动' };
+const names = { codex:'Codex', antigravity:'Antigravity' };
+const presets = [['抖音','www.douyin.com'], ['哔哩哔哩','www.bilibili.com'], ['小红书','www.xiaohongshu.com'], ['YouTube','www.youtube.com']];
+const format = total => {
+  total = Math.max(0, Math.floor(total));
+  return [...(total >= 3600 ? [Math.floor(total/3600)] : []),Math.floor(total/60)%60,total%60].map(n=>String(n).padStart(2,'0')).join(':');
+};
+const native = window.webkit?.messageHandlers?.moyu;
+let page='home', state, draft, events=[], dirty=false, busy=false, refreshing=false, offline=false, feedbackTimer;
+const queue = [], removed = [];
+const notify = () => native?.postMessage(JSON.stringify({panelState:{dirty,busy}}));
+function call(action, data) {
+  if (!native || offline) return Promise.reject(new Error('请使用 control.command 重新打开面板。'));
+  return new Promise((resolve,reject) => {
+    const timer = setTimeout(window.moyuDisconnected, ['connect','disconnect','check'].includes(action) ? 150000 : 30000);
+    queue.push({resolve,reject,timer});
+    native.postMessage(JSON.stringify({action,data}));
+  });
+}
+window.moyuDisconnected = () => {
+  offline = true;
+  for(const request of queue.splice(0)) {
+    clearTimeout(request.timer);
+    request.reject(new Error('面板连接已中断，请用 control.command 重新打开。'));
+  }
+  feedback('面板连接已中断，请用 control.command 重新打开。',true);
+};
+window.moyuReceive = encoded => {
+  const job=queue.shift();
+  if (!job) return;
+  clearTimeout(job.timer);
+  try {
+    const text=new TextDecoder().decode(Uint8Array.from(atob(encoded), c => c.charCodeAt(0)));
+    const reply=JSON.parse(text);
+    if(reply.error) throw new Error(reply.error);
+    job.resolve(reply);
+  } catch(error) { job.reject(error); }
+};
+function feedback(message='',error=false) {
+  clearTimeout(feedbackTimer);
+  $('#feedback').textContent=message || (state?.warning ? state.notice : '关闭面板不影响联动。设置和活动记录仅保存在本机。');
+  $('#feedback').className=error || (!message && state?.warning) ? 'danger' : 'muted';
+  feedbackTimer=message ? setTimeout(()=>feedback(),error?13000:6500) : null;
+}
+function changed(flag=true) {
+  dirty=flag;
+  if(!dirty)removed.length=0;
+  $('#pending').hidden=!dirty;
+  $('#save').disabled=!dirty || !!state?.foreign;
+  notify();
+}
+function updateStatus(next) {
+  state=next;
+  $('#service').textContent=state.warning?'需要检查':state.running?'后台已连接':'后台待命';
+  if(!feedbackTimer)feedback();
+}
+async function refresh(manual=false) {
+  if(refreshing || busy || $('#dialog').open || offline) return;
+  refreshing=true;
+  try {
+    const next=await call('status');
+    if(busy)return;
+    const different=JSON.stringify(next)!==JSON.stringify(state);
+    updateStatus(next);
+    if(page==='events') {
+      const list=(await call('activity')).events;
+      if(page==='events' && (manual || JSON.stringify(events)!==JSON.stringify(list))){events=list;render();}
+    } else if((different || manual) && (page==='home'||page==='apps')) render();
+    if(manual) feedback('已刷新本机状态。');
+  } catch(error) { feedback(error.message,true); }
+  finally { refreshing=false; }
+}
+async function act(fn) {
+  if(busy)return;
+  busy=true;
+  notify();
+  document.querySelector('main').inert=true;
+  try { await fn(); }
+  catch(error) { feedback(error.message,true); }
+  finally { document.querySelector('main').inert=false;busy=false;notify(); }
+}
+async function navigate(next) {
+  if(!pages[next])return;
+  if((next==='prefs'||next==='sites')&&!dirty)draft=await call('settings');
+  if(next==='events')events=(await call('activity')).events;
+  page=next;
+  $('#page').scrollTop=0;
+  render(); feedback();
+}
+function badge(key){
+  return `<span class="badge ${key==='antigravity'?'ag':''}">${icon(key,25)}</span>`;
+}
+function appState(app) {
+  const title=app.disabled?'应用中已停用':!app.installed?'未接入':!app.complete?'需要修复':app.mode==='probe'?'仅诊断':'已接入';
+  const count=app.installed ? `  ·  ${Number(app.registered)}/${Number(app.total)} 事件` : '';
+  return `<small class="${app.complete&&app.mode==='live'?'enabled':''}">${title}${count}</small>`;
+}
+const snoozed = () => state && state.snoozeUntil > Date.now();
+function overview() {
+  const s=state;
+  const off=!s.enabled||!s.installed||snoozed()||s.mode!=='live';
+  const action = !s.installed?'接入应用':s.enabled?'关闭联动':'开启联动';
+  const setup = !s.enabled||!s.installed||s.mode!=='live';
+  return `<div class="hero ${off?'off':''} ${s.stage==='playing'?'playing':''}">
+    ${$('#art').innerHTML}
+    <div id="tag" class="dot"></div><h2 id="title"></h2><p id="detail"></p>
+    <div class="row"><button data-action="toggle" class="primary" ${s.foreign?'disabled':''}>${icon('power')}${action}</button>
+      <button data-action="${setup?'nav:sites':'snooze'}">${icon(setup?'sites':'clock')}${setup?'设置网站':snoozed()?'结束专注':'专注 30 分钟'}</button>
+      ${s.phase==='waiting'?'<button data-action="pause" title="解除联动，不影响原任务  ⌘P">结束等待</button>':s.phase==='working'?'<button data-action="pause">收起本轮</button>':''}</div></div>
+    <div class="stats card">
+      <div><small>今日休息</small><br><b>${Number(s.today.count)}</b><small>次</small></div>
+      <div><small>累计休息时长</small><br><b>${format(s.today.seconds)}</b></div>
+      <button data-action="nav:sites" title="管理休息网站"><small>已启用网站</small><br><b>${Number(s.siteCount)}</b><small>个</small></button>
+    </div>
+    <div class="row"><h3>桌面应用</h3><button class="link" data-action="nav:apps">管理接入  →</button></div>
+    <div class="pair">${Object.keys(names).map(key=>`<button class="card app" data-action="nav:apps">${badge(key)}
+      <span class="appName">${names[key]}${appState(s.apps[key])}</span>${icon('next',15)}</button>`).join('')}</div>`;
+}
+function tick() {
+  const s=state;
+  if(document.hidden||page!=='home'||!s||!$('#title'))return;
+  const app=names[s.provider]||'桌面应用', now=Date.now();
+  let tag='自动联动',title='联动已关闭',detail=s.notice;
+  if(s.foreign)title='请使用原安装目录';
+  else if(!s.installed){tag='首次使用';title='先接入桌面应用';detail='选择 Codex 或 Antigravity，让等待任务的时间变成一段小休息。';}
+  else if(!s.enabled)detail='提交任务时不会打开网站。重新开启后，从下一轮任务开始生效。';
+  else if(s.mode==='probe'){tag='仅记录事件';title='诊断模式';}
+  else if(snoozed()){tag='暂时不弹窗';title='专注中  '+format((s.snoozeUntil-now+999)/1000);}
+  else if(s.stage==='delay'){tag=app+' 正在工作';title='准备休息  '+format((s.openAt-now+999)/1000);}
+  else if(s.stage==='opening'){tag=app+' 正在工作';title='正在打开网站';}
+  else if(s.stage==='playing'){tag=app+' 正在工作';title='休息中  '+format((now-s.playingSince)/1000);
+    if(s.limitAt)detail='最晚 '+format((s.limitAt-now+999)/1000)+' 后收起，任务提前结束也会收起。';}
+  else if(s.stage==='returning')title='正在收起窗口';
+  else if(s.phase==='waiting'){title='等待你的操作';tag=app+' 需要你';}
+  else{
+    tag='等待下一轮任务'; title='联动已开启';
+    if(detail.startsWith('已开启'))detail=(s.openDelaySeconds?'任务持续 '+s.openDelaySeconds+' 秒后':'提交后立即')+'打开网站，结束时自动收起。';
+  }
+  $('#tag').textContent=tag;$('#title').textContent=title;$('#detail').textContent=detail;
+}
+function toggle(name,checked,action) {
+  return `<button role="switch" aria-label="${esc(name)}" class="toggle" aria-checked="${checked}" data-action="${action}"></button>`;
+}
+function sitesView() {
+  const list=draft.settings.sites, full=list.length>=8;
+  while(removed.length && list.some(site=>site.url===removed.at(-1).site.url))removed.pop();
+  return `<div class="row"><span class="muted">已启用 ${list.filter(s=>s.enabled).length} 个网站　·　共 ${list.length} / 8 个</span>
+    <div class="row">${removed.length&&!full?'<button class="link" data-action="undo" title="恢复刚移除的网站  ⌘Z">撤销移除</button>':''}
+    <button class="primary" data-action="add" ${full?'disabled':''}>＋ 添加网站</button></div></div>
+    <div class="toolbar"><small>快速添加</small>${presets.map(([name,url],i)=>{
+      const added=list.some(site=>site.url==='https://'+url+'/');
+      return `<button data-action="preset:${i}" ${full||added?'disabled':''}>${added?'✓':'＋'} ${name}</button>`;
+    }).join('')}</div>
+    ${list.map((s,i)=>`<div class="card row site">
+      <span class="badge">${esc(Array.from(s.name)[0])}</span>
+      <button class="name" data-action="edit:${i}" title="${esc(s.url)}">${esc(s.name)}<small>${esc(s.url)}</small></button>
+      <div class="row">${[['up','上移',i===0],['down','下移',i===list.length-1],['edit','编辑'],['remove','移除',list.length===1]].map(([key,label,disabled])=>
+      `<button title="${label}" aria-label="${label} ${esc(s.name)}" data-action="${key}:${i}" class="icon ${key==='remove'?'danger':''}" ${disabled?'disabled':''}>${icon(key,16)}</button>`).join('')}</div>
+      ${toggle('启用 '+s.name,s.enabled,'site:'+i)}</div>`).join('')}`;
+}
+function prefsView() {
+  const s=draft.settings;
+  const row=(name,desc,input)=>`<div class="option row"><div><h3>${name}</h3><small>${desc}</small></div>${input}</div>`;
+  const number=(field,label,unit,max)=>`<div class="row"><input aria-label="${label}" type="number" min="0" max="${max}" data-field="${field}" value="${esc(s[field])}"><span class="unit">${unit}</span></div>`;
+  const choices=(key,map)=>`<div class="segment">${Object.entries(map).map(([v,label])=>`<button aria-pressed="${s[key]===v}" data-action="pick:${key}:${v}">${label}</button>`).join('')}</div>`;
+  return `<div class="card options">
+    ${row('打开延迟','0–300 秒，倒计时内结束就不弹窗。',number('openDelaySeconds','打开延迟','秒',300))}
+    ${row('单次休息上限','0–180 分钟，0 表示不限时。',number('maxBreakMinutes','休息上限','分钟',180))}
+    </div><div class="card options">
+    ${row('网站打开方式',({all:'每个网站各开一个窗口。',rotate:'按列表顺序，每轮只打开一个。',random:'每轮随机抽一个，尽量避免重复。'})[s.siteMode],choices('siteMode',{all:'全部打开',rotate:'依次轮换',random:'随机一个'}))}
+    ${row('任务结束时',({smart:'仅专用浏览器在前台时返回。',always:'每次都尝试返回发起应用。',never:'收起浏览器，不主动切换应用。'})[s.focusMode],choices('focusMode',{smart:'智能回焦',always:'总是返回',never:'仅收起'}))}
+    ${row('自动续播','下次打开时，尝试恢复暂停的音视频。',toggle('自动续播',s.resumePlayback,'resume'))}</div>`;
+}
+
+function appsView() {
+  return '<p class="muted">两个桌面应用可以同时接入。每次只联动一个前台任务。</p>'+
+    Object.entries(names).map(([key,name])=>{
+      const app=state.apps[key];
+      return `<div class="card connect"><div class="row"><div class="app">${badge(key)}${name}</div>${appState(app)}</div>
+        <p class="muted">${key==='codex'?'提交任务时开始，审批、中断或结束时收起。接入后请在 Codex 审核 5 个事件，再新建对话。':'桌面版 2.38 起支持。首次模型调用时开始，提问或结束时收起。接入后请新建对话测试。'}</p>
+        <div class="row"><button class="primary" data-action="connect:${key}:live">${app.installed?'重新接入':'接入应用'}</button>
+        <button data-action="check:${key}">检查环境</button><button data-action="connect:${key}:probe">仅诊断</button>
+        ${app.installed?`<button class="link danger" data-action="disconnect:${key}">解除接入</button>`:''}</div></div>`;
+    }).join('')+'<p class="muted" style="margin-top:16px">修改前自动备份。解除接入会保留网站、登录资料和其他工具的事件。</p>';
+}
+function historyView() {
+  const label={controller_started:'后台已启动',controller_stopped:'后台已退出',hook_error:'未能处理事件',controller_error:'窗口操作未确认',
+    focus_not_granted:'系统未允许自动回焦',break_start:'开始休息',break_skipped:'本轮已跳过'};
+  const hooks={UserPromptSubmit:'收到新任务',Stop:'任务结束',SessionEnd:'会话结束',Interrupt:'中断任务',PermissionRequest:'等待用户操作'};
+  return '<p class="muted" style="margin-bottom:14px">最近 25 条本机记录，省略对话内容、会话编号和网站地址。</p><div class="card options">'+
+    (events.length ? events.map(item=>{
+      const message=item.kind==='hook'?hooks[item.event]:item.kind==='probe'?'诊断 · '+item.event:
+        item.kind==='break_end'?'结束休息 · '+format(item.durationSeconds):label[item.kind];
+      return `<div class="event"><small>${esc(new Date(item.at).toLocaleTimeString('zh-CN',{hour12:false}))}</small>
+        <small>${esc(names[item.provider]||'本机')}</small><span>${esc(message||'本机状态更新')}</span></div>`;
+    }).join(''):'<p class="muted" style="padding:36px 0">还没有记录。接入后，下一次任务的活动会显示在这里。</p>')+'</div>';
+}
+function render() {
+  if(!state)return;
+  $('h1').textContent=pages[page];
+  document.querySelectorAll('nav button').forEach(btn=>btn.setAttribute('aria-current',btn.dataset.action==='nav:'+page));
+  $('#edit').hidden=!['sites','prefs'].includes(page);
+  $('#save').disabled=!dirty||state.foreign;
+  const focus=document.activeElement?.dataset?.action;
+  $('#page').innerHTML=({home:overview,sites:sitesView,prefs:prefsView,apps:appsView,events:historyView})[page]();
+  tick();
+  if(focus)Array.from(document.querySelectorAll('#page button')).find(button=>button.dataset.action===focus)?.focus({preventScroll:true});
+}
+function modal(title,body,ok,callback,site) {
+  $('#dialog h3').textContent=title; $('#dialog p').textContent=body;
+  $('#ok').textContent=ok;$('#fields').hidden=!site;$('#formError').textContent='';
+  $('#name').value=site?.name||'';$('#url').value=site?.url||'';
+  $('#form').onsubmit=event=>{
+    event.preventDefault();
+    try { const result=callback(); $('#dialog').close(); if(result instanceof Promise)result.catch(error=>feedback(error.message,true)); }
+    catch(error){$('#formError').textContent=error.message;}
+  };
+  $('#dialog').showModal(); $(site?'#url':'#cancel').focus();
+}
+function editSite(index) {
+  const sites=draft.settings.sites, adding=index===-1;
+  if(adding && sites.length>=8)return;
+  const item=adding?{enabled:true}:sites[index];
+  modal(adding?'添加网站':'编辑网站','',adding?'添加到列表':'应用修改',()=>{
+    const raw=$('#url').value.trim();
+    let url;
+    try {
+      if(!raw || /[\x00-\x1f\\]/.test(raw))throw new Error();
+      const explicit=/^[a-z][\w+.-]*:(?!\d+(?:[/?#]|$))/i.test(raw);
+      const address=explicit?raw:'https://'+raw;
+      if(!/^https?:\/\/[^/\s\\]/i.test(address))throw new Error();
+      url=new URL(address);
+      if(!['http:','https:'].includes(url.protocol)||url.username||url.password||url.href.length>4096)throw new Error();
+    } catch { throw new Error('请填写不含用户名和密码的有效 HTTP(S) 网址。'); }
+    if(sites.some((s,i)=>i!==index && s.url===url.href))throw new Error('同一网址已经在列表里了。');
+    item.url=url.href;item.name=$('#name').value.trim()||url.hostname.slice(0,100);
+    if(adding)sites.push(item);
+    changed();render();
+    if(adding)$('#page').scrollTop=$('#page').scrollHeight;
+  },item);
+}
+async function mutate(action,data,message) {
+  const s=await call(action,data);
+  updateStatus(s);render();feedback(s.warning?s.notice:message,s.warning);
+}
+async function dispatch(key) {
+  const [action,arg,value]=key.split(':'), i=Number(arg);
+  if(action==='refresh')return refresh(true);
+  if(!state||busy||$('#dialog').open)return;
+  if(action==='nav')return act(()=>navigate(arg));
+  if(action==='check')return act(async()=>{
+    feedback('正在检查应用和浏览器…');
+    const result=await call('check',{provider:arg});
+    feedback(names[arg]+'  '+result.version+' · 检查通过，'+(result.desktopRunning?'已识别桌面应用。':'请打开桌面应用。'));
+  });
+  if(state.foreign) {feedback('请从原安装目录打开控制面板。',true);return;}
+  if(action==='toggle'){
+    if(!state.installed)return act(()=>navigate('apps'));
+    return act(()=>mutate(state.enabled?'disable':'enable',null,state.enabled?'已关闭联动。':'已开启，从下一轮生效。'));
+  }
+  if(action==='snooze' && state.enabled)return act(()=>mutate('snooze',{minutes:snoozed()?0:30},snoozed()?'已结束专注。':'已开始 30 分钟专注。'));
+  if(action==='pause' && ['working','waiting'].includes(state.phase))return act(()=>mutate('pause',null,state.phase==='waiting'?'已结束等待，不影响原任务。':'已收起本轮。'));
+  if(action==='connect'||action==='disconnect'){
+    const remove=action==='disconnect';
+    const path=arg==='codex'?'Codex 用户目录的 hooks.json':'~/.gemini/config/hooks.json';
+    const note=arg==='codex'?'接入后请在 Codex 审核 5 个事件。':'全局配置也由 CLI 读取，插件只联动前台桌面应用。';
+    return modal((remove?'解除接入 · ':value==='probe'?'仅诊断 · ':'接入 · ')+names[arg],
+      '将结束本轮休息并备份 '+path+'。'+(remove?'只移除本工具登记的事件。':(value==='probe'?'只记录事件，不打开网站。':'保留原有开关状态。')+note),
+      remove?'解除接入':'确认接入',()=>act(()=>mutate(action,{provider:arg,mode:value},remove?'已解除接入。':note)));
+  }
+  if(!draft)return;
+  if(action==='save'&&dirty){
+    const s=draft.settings;
+    if(!s.sites.some(site=>site.enabled)){feedback('请至少启用一个网站。',true);return;}
+    if(!Number.isInteger(s.openDelaySeconds)||!Number.isInteger(s.maxBreakMinutes)){feedback('请填写完整的整数。',true);return;}
+    return act(async()=>{
+      const saved=await call('save',draft);draft={settings:saved.settings,revision:saved.revision};
+      updateStatus(saved.status);changed(false);render();feedback(state.warning?state.notice:'已保存，下一轮任务生效。',state.warning);
+    });
+  }
+  if(action==='revert'){
+    const reload=()=>act(async()=>{draft=await call('settings');changed(false);render();feedback('已重新载入。');});
+    if(!dirty)return reload();
+    return modal('重新载入？','网站与偏好中未保存的修改将被覆盖。','重新载入',reload);
+  }
+  const sites=draft.settings.sites;
+  if(action==='add')return editSite(-1);
+  if(action==='edit')return editSite(i);
+  if(action==='site')sites[i].enabled=!sites[i].enabled;
+  else if(action==='up'||action==='down')sites.splice(i+(action==='up'?-1:1),0,sites.splice(i,1)[0]);
+  else if(action==='remove'&&sites.length>1) {
+    removed.push({index:i,site:sites.splice(i,1)[0]});
+    feedback('已移除。按 ⌘Z 可以撤销。');
+  } else if(action==='undo'&&sites.length<8&&removed.length) {
+    const last=removed.pop();
+    sites.splice(last.index,0,last.site);
+    feedback('已恢复网站和原来的启用状态。');
+  }
+  else if(action==='preset'&&sites.length<8)sites.push({name:presets[i][0],url:'https://'+presets[i][1]+'/',enabled:true});
+  else if(action==='pick')draft.settings[arg]=value;
+  else if(action==='resume')draft.settings.resumePlayback=!draft.settings.resumePlayback;
+  else return;
+  changed();render();
+}
+$('nav').innerHTML=Object.entries(pages).map(([key,label],i)=>`<button data-action="nav:${key}" title="${label}  ⌘${i+1}">${icon(key,20)}${label}</button>`).join('');
+$('#refresh').innerHTML=icon('refresh');
+$('#cancel').onclick=()=>$('#dialog').close();
+document.addEventListener('click',event=>{
+  const btn=event.target.closest('button[data-action]');
+  if(btn&&!btn.disabled)dispatch(btn.dataset.action).catch(error=>feedback(error.message,true));
+});
+document.addEventListener('input',event=>{
+  const field=event.target.dataset.field;
+  if(field&&draft){draft.settings[field]=event.target.value===''?null:event.target.valueAsNumber;changed();}
+});
+document.addEventListener('keydown',event=>{
+  if(!event.metaKey||$('#dialog').open)return;
+  const key=event.key.toLowerCase();
+  const action=({s:'save',z:page==='sites'?'undo':null,n:page==='sites'?'add':null,r:'refresh',enter:'toggle',p:'pause'})[key] ||
+    (/^[1-5]$/.test(key)?'nav:'+Object.keys(pages)[Number(key)-1]:null);
+  if(action){event.preventDefault();dispatch(action).catch(error=>feedback(error.message,true));}
+});
+setInterval(()=>{if(!document.hidden)refresh();},2500);
+setInterval(tick,500);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
+refresh();
+</script>
+</body>
+</html>

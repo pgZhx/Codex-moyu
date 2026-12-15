@@ -1,1 +1,8 @@
 *.cmd text eol=crlf
+*.command text eol=lf
+*.sh text eol=lf
+*.swift text eol=lf
+*.html text eol=lf
+*.ttf binary
+*.py text eol=lf
+*.txt text eol=lf

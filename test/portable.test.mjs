@@ -10,6 +10,10 @@ import { createLocalServer } from '../src/local.mjs';
 import { ROOT } from '../src/config.mjs';
 
 const runtimeFiles = [
+  'package.json', 'src/registration.mjs', 'src/files.mjs', 'src/companion.mjs', 'src/macos.mjs',
+  'scripts/PanelRuntime.cs', 'scripts/PanelApps.cs', 'scripts/PanelSettings.cs',
+  'scripts/ControlPanel.xaml', 'scripts/PanelTheme.xaml', 'scripts/PanelArt.xaml',
+  'install-antigravity.cmd', 'uninstall-antigravity.cmd',
   'install.cmd', 'uninstall.cmd', 'check.cmd', 'review-hooks.cmd', 'scripts/portable.cmd', 'scripts/WindowHelper.cs',
   'bin/portable.mjs', 'bin/moyu.mjs', 'bin/hook.mjs', 'bin/panel.mjs', 'control.cmd', 'scripts/ControlPanel.cs', 'src/panel.mjs', 'src/switch.mjs',
   'src/portable.mjs', 'src/config.mjs', 'src/installer.mjs', 'src/local.mjs', 'src/browser.mjs', 'src/windows.mjs', 'src/state.mjs', 'src/controller.mjs',
@@ -32,7 +36,7 @@ async function fixture() {
   const foreign = { hooks: { Stop: [{ hooks: [{ type: 'command', command: 'foreign-tool' }] }] } };
   await writeFile(path.join(home, 'hooks.json'), JSON.stringify(foreign));
   await writeFile(path.join(home, 'config.toml'), 'notify = ["untouched"]\n');
-  return { directory, root, home, data, config, foreign, env: { ...process.env, CODEX_HOME: home, CODEX_MOYU_DATA_DIR: data, CODEX_MOYU_CONFIG: config } };
+  return { directory, root, home, data, config, foreign, env: { ...process.env, CODEX_HOME: home, CODEX_MOYU_ANTIGRAVITY_HOME: path.join(directory, 'ag'), CODEX_MOYU_DATA_DIR: data, CODEX_MOYU_CONFIG: config } };
 }
 
 function run(executable, args, env, options = {}) {
