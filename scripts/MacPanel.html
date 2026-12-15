@@ -288,21 +288,21 @@ function badge(key){
   return `<span class="badge ${key==='antigravity'?'ag':''}">${icon(key,25)}</span>`;
 }
 function appState(app) {
-  const title=app.disabled?'应用中已停用':!app.installed?'未接入':!app.complete?'需要修复':app.mode==='probe'?'仅诊断':'已接入';
-  const count=app.installed ? `  ·  ${Number(app.registered)}/${Number(app.total)} 事件` : '';
+  const title=app.disabled?'应用中已停用':!app.recorded?'未接入':app.issue==='unreadable'?'配置无法读取':!app.complete?'需要修复':app.mode==='probe'?'仅诊断':'已接入';
+  const count=app.recorded ? `  ·  ${Number(app.registered)}/${Number(app.total)} 事件` : '';
   return `<small class="${app.complete&&app.mode==='live'?'enabled':''}">${title}${count}</small>`;
 }
 const snoozed = () => state && state.snoozeUntil > Date.now();
 function overview() {
   const s=state;
   const off=!s.enabled||!s.installed||snoozed()||s.mode!=='live';
-  const action = !s.installed?'接入应用':s.enabled?'关闭联动':'开启联动';
+  const action = !s.installed?'接入应用':s.mode==='repair'&&!s.enabled?'检查接入':s.enabled?'关闭联动':'开启联动';
   const setup = !s.enabled||!s.installed||s.mode!=='live';
   return `<div class="hero ${off?'off':''} ${s.stage==='playing'?'playing':''}">
     ${$('#art').innerHTML}
     <div id="tag" class="dot"></div><h2 id="title"></h2><p id="detail"></p>
     <div class="row"><button data-action="toggle" class="primary" ${s.foreign?'disabled':''}>${icon('power')}${action}</button>
-      <button data-action="${setup?'nav:sites':'snooze'}">${icon(setup?'sites':'clock')}${setup?'设置网站':snoozed()?'结束专注':'专注 30 分钟'}</button>
+      <button data-action="${s.enabled&&s.mode==='repair'?'nav:apps':setup?'nav:sites':'snooze'}">${icon(setup?'sites':'clock')}${s.enabled&&s.mode==='repair'?'管理接入':setup?'设置网站':snoozed()?'结束专注':'专注 30 分钟'}</button>
       ${s.phase==='waiting'?'<button data-action="pause" title="解除联动，不影响原任务  ⌘P">结束等待</button>':s.phase==='working'?'<button data-action="pause">收起本轮</button>':''}</div></div>
     <div class="stats card">
       <div><small>今日休息</small><br><b>${Number(s.today.count)}</b><small>次</small></div>
@@ -320,6 +320,7 @@ function tick() {
   let tag='自动联动',title='联动已关闭',detail=s.notice;
   if(s.foreign)title='请使用原安装目录';
   else if(!s.installed){tag='首次使用';title='先接入桌面应用';detail='选择 Codex 或 Antigravity，让等待任务的时间变成一段小休息。';}
+  else if(s.mode==='repair'&&s.phase==='idle'){tag='应用接入';title='需要检查接入';}
   else if(!s.enabled)detail='提交任务时不会打开网站。重新开启后，从下一轮任务开始生效。';
   else if(s.mode==='probe'){tag='仅记录事件';title='诊断模式';}
   else if(snoozed()){tag='暂时不弹窗';title='专注中  '+format((s.snoozeUntil-now+999)/1000);}
@@ -372,16 +373,16 @@ function prefsView() {
 function appsView() {
   return '<p class="muted">两个桌面应用可以同时接入。每次只联动一个前台任务。</p>'+
     Object.entries(names).map(([key,name])=>{
-      const app=state.apps[key];
+      const app=state.apps[key], blocked=app.disabled||app.issue==='unreadable'?'disabled':'';
       return `<div class="card connect"><div class="row"><div class="app">${badge(key)}${name}</div>${appState(app)}</div>
         <p class="muted">${key==='codex'?'提交任务时开始，审批、中断或结束时收起。接入后请在 Codex 审核 5 个事件，再新建对话。':'桌面版 2.38 起支持。首次模型调用时开始，提问或结束时收起。接入后请新建对话测试。'}</p>
-        <div class="row"><button class="primary" data-action="connect:${key}:live">${app.installed?'重新接入':'接入应用'}</button>
-        <button data-action="check:${key}">检查环境</button><button data-action="connect:${key}:probe">仅诊断</button>
-        ${app.installed?`<button class="link danger" data-action="disconnect:${key}">解除接入</button>`:''}</div></div>`;
+        <div class="row"><button class="primary" data-action="connect:${key}:live" ${blocked}>${!app.recorded?'接入应用':!app.complete?'修复接入':app.mode==='probe'?'启用联动':'重新接入'}</button>
+        <button data-action="check:${key}">检查环境</button>${app.complete&&app.mode==='probe'?'':`<button data-action="connect:${key}:probe" ${blocked}>仅诊断</button>`}
+        ${app.recorded?`<button class="link danger" data-action="disconnect:${key}">解除接入</button>`:''}</div></div>`;
     }).join('')+'<p class="muted" style="margin-top:16px">修改前自动备份。解除接入会保留网站、登录资料和其他工具的事件。</p>';
 }
 function historyView() {
-  const label={controller_started:'后台已启动',controller_stopped:'后台已退出',hook_error:'未能处理事件',controller_error:'窗口操作未确认',
+  const label={controller_started:'后台已启动',controller_stopped:'后台已退出',hook_incomplete:'接入不完整，已跳过本轮',hook_error:'未能处理事件',controller_error:'窗口操作未确认',
     focus_not_granted:'系统未允许自动回焦',break_start:'开始休息',break_skipped:'本轮已跳过'};
   const hooks={UserPromptSubmit:'收到新任务',Stop:'任务结束',SessionEnd:'会话结束',Interrupt:'中断任务',PermissionRequest:'等待用户操作'};
   return '<p class="muted" style="margin-bottom:14px">最近 25 条本机记录，省略对话内容、会话编号和网站地址。</p><div class="card options">'+
@@ -452,7 +453,7 @@ async function dispatch(key) {
   });
   if(state.foreign) {feedback('请从原安装目录打开控制面板。',true);return;}
   if(action==='toggle'){
-    if(!state.installed)return act(()=>navigate('apps'));
+    if(!state.installed||(state.mode==='repair'&&!state.enabled))return act(()=>navigate('apps'));
     return act(()=>mutate(state.enabled?'disable':'enable',null,state.enabled?'已关闭联动。':'已开启，从下一轮生效。'));
   }
   if(action==='snooze' && state.enabled)return act(()=>mutate('snooze',{minutes:snoozed()?0:30},snoozed()?'已结束专注。':'已开始 30 分钟专注。'));

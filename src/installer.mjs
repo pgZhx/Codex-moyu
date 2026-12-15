@@ -139,18 +139,26 @@ export async function uninstall(provider = 'all') {
 export async function installationStatus(provider = 'codex') {
   const target = location(provider);
   const previous = await optionalJson(target.manifest);
-  const empty = { installed: false, registered: 0, total: target.count, complete: false };
+  const empty = { installed: false, recorded: false, registered: 0, total: target.count, complete: false };
   if (!previous?.commands?.length) return empty;
   if (!Array.isArray(previous.commands)) throw new Error('安装记录无效');
   const current = previous.commands.every(command => command === target.command) && samePath(previous.hooksFile, target.file);
-  if (!current) return { ...empty, installed: true, current: false };
-  const document = await optionalJson(target.file, {});
+  if (!current) return { ...empty, recorded: true, installed: true, current: false };
+  let document;
+  try {
+    document = await optionalJson(target.file, {});
+    if (!document || typeof document !== 'object' || Array.isArray(document)) throw new Error();
+  } catch {
+    // A broken file in one app must not block turning the other app off.
+    return { ...empty, recorded: true, current, issue: 'unreadable' };
+  }
   const events = registeredEvents(document, previous.commands, provider);
   const launcher = await access(target.launcher).then(() => true, () => false);
   const disabled = provider === 'antigravity' && document[AG_GROUP]?.enabled === false;
+  const issue = disabled ? 'disabled' : !launcher ? 'launcher' : events.length !== target.count ? 'events' : null;
   return {
-    installed: events.length > 0, current, mode: previous.mode, launcher, disabled,
-    registered: events.length, total: target.count, complete: events.length === target.count && launcher && !disabled,
+    installed: events.length > 0, recorded: true, current, mode: previous.mode, launcher, disabled, issue,
+    registered: events.length, total: target.count, complete: !issue,
   };
 }
 

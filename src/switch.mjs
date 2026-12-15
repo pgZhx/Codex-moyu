@@ -10,11 +10,12 @@ async function writable() {
 }
 
 function summarize(config, apps, controller, today, warning = '') {
-  const installed = Object.values(apps).some(app => app.installed && app.current !== false);
   const foreign = Object.values(apps).some(app => app.current === false);
-  const sources = Object.entries(apps).filter(([, app]) => app.installed && app.current !== false);
-  const live = sources.filter(([name, app]) => modeFor(config, name) === 'live' && !app.disabled);
-  const probe = installed ? !live.length : config.hookMode === 'probe';
+  const sources = Object.entries(apps).filter(([, app]) => app.recorded && app.current !== false);
+  const installed = sources.length > 0;
+  const usable = sources.filter(([, app]) => app.complete);
+  const repair = installed && !usable.length;
+  const probe = installed ? !repair && !usable.some(([name]) => modeFor(config, name) === 'live') : config.hookMode === 'probe';
   const activeSites = config.sites.filter(site => site.enabled);
   const snoozeUntil = config.snoozeUntil > Date.now() ? config.snoozeUntil : 0;
   const phase = controller?.phase || 'idle';
@@ -23,6 +24,16 @@ function summarize(config, apps, controller, today, warning = '') {
   const notes = [];
   if (foreign) notes.push('此目录不是当前安装副本，请从原安装目录打开面板。');
   else if (!installed) notes.push('尚未安装 Hooks，请在「应用接入」选择一个桌面端。');
+  const issues = sources.filter(([, app]) => app.issue);
+  for (const [key, app] of issues) {
+    const why = {
+      disabled: '已在应用内停用本工具，请先在该应用中启用。',
+      launcher: '启动器缺失，请在「应用接入」修复。',
+      events: '事件登记不完整，请在「应用接入」修复。',
+      unreadable: '无法读取 hooks.json，请检查文件格式和权限。',
+    };
+    notes.push(PROVIDER_NAMES[key] + ' ' + why[app.issue]);
+  }
   if (probe) notes.push('诊断模式只记录事件，不会弹窗。');
   if (warning) notes.push(warning);
   else if (controller?.lastError) notes.push('后台报告异常，请手动检查专用窗口，并查看最近活动。');
@@ -32,7 +43,7 @@ function summarize(config, apps, controller, today, warning = '') {
   else if (!activeSites.length) notes.push('请到「休息网站」启用至少一个网站。');
   else if (!config.enabled) notes.push(controller ? '专用窗口已暂停并收起。开启后从下一轮生效。' : '提交任务时不会打开网站。开启后从下一轮生效。');
   else if (snoozeUntil) notes.push('专注结束后，下一次提交任务会恢复联动。');
-  else if (installed && !probe) {
+  else if (installed && !probe && !repair) {
     if (stage === 'delay') notes.push(`${source} 正在工作。任务提前结束或切走窗口，本轮就跳过。`);
     else if (stage === 'opening') notes.push('正在准备专用浏览器窗口，随时可以收起。');
     else if (stage === 'returning') notes.push('正在暂停媒体并收起专用窗口。');
@@ -44,13 +55,13 @@ function summarize(config, apps, controller, today, warning = '') {
     else notes.push('已开启，从下一次提交 Prompt 生效，关闭面板也能联动。');
   }
   return {
-    enabled: config.enabled, installed, foreign, mode: probe ? 'probe' : 'live',
+    enabled: config.enabled, installed, foreign, mode: repair ? 'repair' : probe ? 'probe' : 'live',
     apps: Object.fromEntries(Object.entries(apps).map(([name, app]) => [name, { ...app, mode: modeFor(config, name) }])),
     running: Boolean(controller), phase, stage, provider: controller?.provider || null,
     openAt: controller?.openAt || 0, playingSince: controller?.playingSince || 0, limitAt: controller?.limitAt || 0,
     snoozeUntil, today, siteCount: activeSites.length, siteMode: config.siteMode, openDelaySeconds: config.openDelaySeconds,
     maxBreakMinutes: config.maxBreakMinutes, resumePlayback: config.resumePlayback, focusMode: config.focusMode,
-    warning: Boolean(warning || foreign || controller?.lastError || controller?.browserWarnings?.length),
+    warning: Boolean(warning || issues.length || foreign || controller?.lastError || controller?.browserWarnings?.length),
     notice: notes.join('\n'), error: null,
   };
 }

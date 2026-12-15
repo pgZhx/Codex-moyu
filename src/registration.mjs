@@ -119,7 +119,8 @@ export function registeredEvents(document, commands, provider) {
   return (ag ? AG_EVENTS : EVENTS).filter(event => {
     const items = config?.[event];
     if (!Array.isArray(items)) return false;
-    const handlers = ag && event !== 'PreToolUse' ? items : items.flatMap(group => group?.hooks || []);
+    const groups = ag && event === 'PreToolUse' ? items.filter(group => group?.matcher === '^ask_question$') : items;
+    const handlers = ag && event !== 'PreToolUse' ? items : groups.flatMap(group => group?.hooks || []);
     return handlers.some(handler => owned(handler, commands));
   });
 }

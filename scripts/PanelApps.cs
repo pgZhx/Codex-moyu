@@ -132,16 +132,18 @@ namespace CodexMoyu
             foreach (string key in summaries.Keys)
             {
                 AppStatus app = state.apps[key];
-                string text = app.disabled ? "应用中已停用" : !app.installed ? "未接入" : !app.complete ? "需要修复" :
+                string text = app.disabled ? "应用中已停用" : !app.recorded ? "未接入" : app.issue == "unreadable" ? "配置无法读取" : !app.complete ? "需要修复" :
                     app.mode == "probe" ? "仅诊断" : "已接入";
-                string suffix = app.installed ? "  ·  " + app.registered + "/" + app.total + " 事件" : "";
+                string suffix = app.recorded ? "  ·  " + app.registered + "/" + app.total + " 事件" : "";
                 summaries[key].Text = text + suffix;
-                summaries[key].Foreground = Ink(app.complete && app.mode == "live" ? "#994B2D" : app.installed ? "#944328" : "#71695E");
+                summaries[key].Foreground = Ink(app.complete && app.mode == "live" ? "#994B2D" : app.recorded ? "#944328" : "#71695E");
                 registrations[key].Text = text + suffix;
                 registrations[key].Foreground = summaries[key].Foreground;
-                connects[key].Content = !app.installed ? "接入应用" : app.mode == "probe" ? "启用联动" : "重新接入";
-                disconnects[key].Visibility = app.installed ? Visibility.Visible : Visibility.Collapsed;
-                probes[key].Visibility = app.installed && app.mode == "probe" ? Visibility.Collapsed : Visibility.Visible;
+                connects[key].Content = !app.recorded ? "接入应用" : !app.complete ? "修复接入" : app.mode == "probe" ? "启用联动" : "重新接入";
+                connects[key].IsEnabled = !app.disabled && app.issue != "unreadable";
+                probes[key].IsEnabled = connects[key].IsEnabled;
+                disconnects[key].Visibility = app.recorded ? Visibility.Visible : Visibility.Collapsed;
+                probes[key].Visibility = app.recorded && app.complete && app.mode == "probe" ? Visibility.Collapsed : Visibility.Visible;
             }
         }
 
@@ -153,6 +155,7 @@ namespace CodexMoyu
                 case "controller_started": return "后台已启动";
                 case "controller_stopped": return "后台已退出";
                 case "controller_error": return "窗口操作未确认，请检查专用 Edge";
+                case "hook_incomplete": return "接入不完整，已跳过本轮";
                 case "hook_error": return "未能处理事件，请检查配置和接入状态";
                 case "focus_not_granted": return "Windows 未允许自动回焦";
                 case "break_skipped": return entry.reason == "short_turn" ? "任务很快完成，未打开窗口" : "应用已切出，本轮跳过";

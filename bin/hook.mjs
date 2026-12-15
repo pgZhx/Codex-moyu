@@ -1,5 +1,6 @@
 import { loadConfig, modeFor } from '../src/config.mjs';
 import { normalizeHook } from '../src/state.mjs';
+import { installationStatus } from '../src/installer.mjs';
 import { ensureController, logEvent, request } from '../src/local.mjs';
 
 const receivedAt = Date.now();
@@ -23,13 +24,22 @@ async function run() {
   }
   const active = config.enabled && config.snoozeUntil <= receivedAt;
   if (!active && event.event === 'UserPromptSubmit') return;
-  if (active) await ensureController(1500);
+  // A desktop app may retain old callbacks after uninstall or partial edits.
+  // Do not open a browser if the corresponding stop hooks are missing.
+  // Still forward terminal events to an existing controller for cleanup.
+  const registration = await installationStatus(provider).catch(() => null);
+  if (!registration?.complete && event.event === 'UserPromptSubmit') {
+    if (registration?.recorded && registration.current) await logEvent({ kind: 'hook_incomplete', provider });
+    return;
+  }
+  const start = active && registration?.complete;
+  if (start) await ensureController(1500);
   try {
     await request('/event', {
       provider, hook_event_name: event.event, session_id: event.session, turn_id: event.turn, receivedAt,
     }, 650);
   } catch (error) {
-    if (active || error.code !== 'ENOENT') throw error;
+    if (start || error.code !== 'ENOENT') throw error;
   }
 }
 

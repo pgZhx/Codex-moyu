@@ -103,6 +103,8 @@ namespace CodexMoyu
 
     internal sealed class AppStatus
     {
+        public bool recorded { get; set; }
+        public string issue { get; set; }
         public bool installed { get; set; }
         public bool complete { get; set; }
         public bool disabled { get; set; }

@@ -88,6 +88,7 @@ export const PUBLIC_FILES = Object.freeze([
   'fonts/MoyuSerif-Regular.ttf',
   'fonts/MoyuSerif-Bold.ttf',
   'scripts/subset-fonts.py',
+  'test/fixtures.mjs',
 ]);
 
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;

@@ -48,6 +48,7 @@ const EXPECTED_FILES = [
   'fonts/MoyuSerif-Regular.ttf',
   'fonts/MoyuSerif-Bold.ttf',
   'scripts/subset-fonts.py',
+  'test/fixtures.mjs',
 ];
 const CLEAN_CONFIG = {
   enabled: true,

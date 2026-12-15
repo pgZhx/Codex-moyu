@@ -251,7 +251,7 @@ namespace CodexMoyu
             Visible("Working", busy);
             Get<ProgressBar>("Working").IsIndeterminate = busy;
             if (tray == null) return;
-            trayToggle.Enabled = can && state.installed;
+            trayToggle.Enabled = can && state.installed && (state.enabled || state.mode != "repair");
             trayToggle.Text = state != null && state.enabled ? "关闭联动" : "开启联动";
             traySnooze.Enabled = can && state.installed && state.enabled && state.mode == "live";
             traySnooze.Text = Snoozed ? "结束专注" : "专注 30 分钟";
@@ -263,12 +263,13 @@ namespace CodexMoyu
         private void Toggle()
         {
             if (busy || !valid || state == null || state.foreign) return;
-            if (!state.installed) { Navigate("Apps"); return; }
+            if (!state.installed || (state.mode == "repair" && !state.enabled)) { Navigate("Apps"); return; }
             Execute(state.enabled ? "disable" : "enable", null, state.enabled ? "已关闭联动。" : "已开启联动，从下一轮任务生效。");
         }
         private void Secondary()
         {
             if (state == null || busy || !valid || state.foreign) return;
+            if (state.enabled && state.mode == "repair") { Navigate("Apps"); return; }
             if (!state.enabled || !state.installed || state.mode != "live") { Navigate("Sites"); return; }
             int minutes = Snoozed ? 0 : 30;
             Execute("snooze", new { minutes = minutes }, minutes == 0 ? "已结束专注，下一轮恢复联动。" : "已开始 30 分钟专注，期间不会弹窗。");
@@ -291,9 +292,9 @@ namespace CodexMoyu
             Get<System.Windows.Shapes.Ellipse>("ServiceDot").Fill = Ink(next.warning ? "#BB5939" : "#C06644");
             Label("SiteCount", next.siteCount.ToString());
             Label("TodayCount", next.today.count.ToString());
-            Label("ToggleText", !next.installed ? "接入应用" : next.enabled ? "关闭联动" : "开启联动");
+            Label("ToggleText", !next.installed ? "接入应用" : next.mode == "repair" && !next.enabled ? "检查接入" : next.enabled ? "关闭联动" : "开启联动");
             bool settings = !next.enabled || !next.installed || next.mode != "live";
-            Label("SecondaryText", settings ? "设置网站" : Snoozed ? "结束专注" : "专注 30 分钟");
+            Label("SecondaryText", next.enabled && next.mode == "repair" ? "管理接入" : settings ? "设置网站" : Snoozed ? "结束专注" : "专注 30 分钟");
             Get<System.Windows.Shapes.Path>("SecondaryGlyph").Data = Geometry.Parse(settings ?
                 "M12,2 A10,10 0 1 0 12,22 A10,10 0 1 0 12,2 M2,12 H22 M12,2 C6,6 6,18 12,22 C18,18 18,6 12,2" :
                 "M12,2 A10,10 0 1 0 12,22 A10,10 0 1 0 12,2 M12,7 V13 L16,15");
@@ -332,6 +333,7 @@ namespace CodexMoyu
             string app = s.provider == "antigravity" ? "Antigravity" : "Codex";
             if (s.foreign) { tag = "安装目录"; title = "请切换到原副本"; }
             else if (!s.installed) { tag = "首次使用"; title = "先接入桌面应用"; detail = "选择 Codex 或 Antigravity，让等待任务的时间变成一段小休息。"; }
+            else if (s.mode == "repair" && s.phase == "idle") { tag = "应用接入"; title = "需要检查接入"; }
             else if (!s.enabled) { tag = "自动联动"; title = "联动已关闭"; detail = "提交任务时不会打开网站。重新开启后，从下一轮任务开始生效。"; }
             else if (s.mode == "probe") { tag = "仅记录事件"; title = "诊断模式"; detail = "到「应用接入」切换到正式联动，即可自动打开网站。"; }
             else if (Snoozed) { tag = "暂时不弹窗"; title = "专注中  " + TimeText((s.snoozeUntil - now + 999) / 1000); }

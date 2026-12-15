@@ -8,7 +8,8 @@ import path from 'node:path';
 import { ROOT, readJson, atomicJson } from '../src/config.mjs';
 import { AG_GROUP, mergeAntigravityHooks, removeAntigravityHooks, registeredEvents, mergeHooks, removeOwnedHooks } from '../src/registration.mjs';
 
-const win = { skip: process.platform !== 'win32' };
+const supported = { skip: !['darwin', 'win32'].includes(process.platform) };
+const mac = process.platform === 'darwin';
 const run = promisify(execFile);
 const foreign = { example: { PreInvocation: [{ type: 'command', command: 'existing-tool' }] } };
 
@@ -57,7 +58,7 @@ async function fixture(t) {
   return { root, env, act, ag, data, agFile, codexFile, config, original };
 }
 
-test('two desktop integrations install in isolation and uninstall independently without re-enabling a disabled switch', win, async t => {
+test('two desktop integrations install in isolation and uninstall independently without re-enabling a disabled switch', supported, async t => {
   const f = await fixture(t);
   await f.act('install', 'codex', 'live');
   const before = await readFile(f.codexFile);
@@ -68,7 +69,7 @@ test('two desktop integrations install in isolation and uninstall independently 
   await f.act('install', 'antigravity', 'live');
   assert.equal((await readJson(f.config)).enabled, false);
   assert.deepEqual(await readJson(f.agFile), registered);
-  assert.match(registered[AG_GROUP].Stop[0].command, /antigravity\.cmd/);
+  assert.match(registered[AG_GROUP].Stop[0].command, mac ? /antigravity\.sh/ : /antigravity\.cmd/);
   await f.act('uninstall');
   assert.deepEqual(await readJson(f.agFile), foreign);
   assert.deepEqual(await readFile(f.codexFile), before);
@@ -78,7 +79,7 @@ test('two desktop integrations install in isolation and uninstall independently 
   assert.deepEqual(await readJson(f.agFile), foreign);
 });
 
-test('malformed or conflicting registration leaves all files and active settings untouched', win, async t => {
+test('malformed or conflicting registration leaves all files and active settings untouched', supported, async t => {
   const f = await fixture(t);
   const before = await readFile(f.config);
   for (const value of ['{bad input', '[]', JSON.stringify({ [AG_GROUP]: { Stop: [{ command: 'another' }] } })]) {
@@ -86,11 +87,11 @@ test('malformed or conflicting registration leaves all files and active settings
     await assert.rejects(f.act('install'));
     assert.equal(await readFile(f.agFile, 'utf8'), value);
     assert.deepEqual(await readFile(f.config), before);
-    await assert.rejects(access(path.join(f.root, '.local', 'antigravity.cmd')), { code: 'ENOENT' });
+    await assert.rejects(access(path.join(f.root, '.local', mac ? 'antigravity.sh' : 'antigravity.cmd')), { code: 'ENOENT' });
   }
 });
 
-test('Antigravity hook launcher forwards native input, ignores extra calls and does not log prompt or IDs', win, async t => {
+test('Antigravity hook launcher forwards native input, ignores extra calls and does not log prompt or IDs', supported, async t => {
   const f = await fixture(t);
   await f.act('install');
   const command = (await readJson(f.agFile))[AG_GROUP].PreInvocation[0].command;
@@ -99,7 +100,8 @@ test('Antigravity hook launcher forwards native input, ignores extra calls and d
     transcriptPath: 'C:\\PRIVATE_PATH\\.gemini\\antigravity\\brain', toolCall: { name: 'ask_question', args: { title: 'PRIVATE_TOOL' } },
   };
   const invoke = input => new Promise((resolve, reject) => {
-    const child = spawn('cmd.exe', ['/d', '/s', '/c', command], { env: f.env, windowsHide: true, windowsVerbatimArguments: true });
+    const child = spawn(mac ? '/bin/sh' : 'cmd.exe', mac ? ['-c', command] : ['/d', '/s', '/c', command],
+      { env: f.env, windowsHide: true, windowsVerbatimArguments: !mac });
     let out = '';
     child.stdout.setEncoding('utf8').on('data', part => { out += part; });
     child.on('error', reject);
@@ -117,7 +119,7 @@ test('Antigravity hook launcher forwards native input, ignores extra calls and d
   await assert.rejects(access(path.join(f.data, 'controller.json')), { code: 'ENOENT' });
 });
 
-test('an old copy cannot remove a different installation and missing hooks are not recreated', win, async t => {
+test('an old copy cannot remove a different installation and missing hooks are not recreated', supported, async t => {
   const f = await fixture(t);
   const manifest = path.join(f.data, 'antigravity-installation.json');
   await atomicJson(manifest, { commands: ['other'], hooksFile: f.agFile });

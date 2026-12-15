@@ -1,12 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtemp, mkdir, readFile, writeFile, access, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile, access, rm } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { randomBytes } from 'node:crypto';
-import { ROOT } from '../src/config.mjs';
-import { hookCommand } from '../src/installer.mjs';
+import { registerApp, privateRuntime } from './fixtures.mjs';
 import { createLocalServer } from '../src/local.mjs';
 import { buildPanel } from '../src/panel.mjs';
 
@@ -14,14 +13,14 @@ const original = { enabled: true, hookMode: 'live', sites: [{ name: 'Custom', ur
 
 async function fixture() {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'moyu-switch-'));
-  const config = path.join(directory, 'config.json');
-  await writeFile(config, JSON.stringify(original));
-  return { directory, config, env: { ...process.env, CODEX_MOYU_CONFIG: config, CODEX_MOYU_DATA_DIR: directory, CODEX_HOME: path.join(directory, 'codex') } };
+  const setup = await privateRuntime(directory);
+  await writeFile(setup.config, JSON.stringify(original));
+  return setup;
 }
 
 function run(setup, action, cli = 'panel.mjs') {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [path.join(ROOT, 'bin', cli), action], { env: setup.env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, [path.join(setup.root, 'bin', cli), action], { env: setup.env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '', stderr = '';
     const timeout = setTimeout(() => { child.kill(); reject(new Error('switch command timed out')); }, 22000);
     child.stdout.on('data', data => { stdout += data; });
@@ -34,14 +33,7 @@ function run(setup, action, cli = 'panel.mjs') {
   });
 }
 
-async function register(setup, command = hookCommand()) {
-  const home = path.join(setup.directory, 'codex');
-  await mkdir(home);
-  const hooksFile = path.join(home, 'hooks.json');
-  await writeFile(hooksFile, JSON.stringify({ hooks: { Stop: [{ hooks: [{ command, type: 'command' }] }] } }));
-  await writeFile(path.join(setup.directory, 'installation.json'), JSON.stringify({ hooksFile, commands: [command], mode: 'live' }));
-  return hooksFile;
-}
+const register = (setup, command) => registerApp(setup, 'codex', 'live', command);
 
 test('native control panel compiles with the system C# compiler', { skip: process.platform !== 'win32' || process.arch !== 'x64' }, async () => {
   const executable = await buildPanel();
@@ -152,4 +144,43 @@ test('invalid config and invalid bridge commands fail without overwriting config
     assert.equal(await readFile(setup.config, 'utf8'), '{invalid');
     assert.equal((await run(setup, 'install')).code, 1);
   } finally { await rm(setup.directory, { recursive: true, force: true }); }
+});
+
+test('an incomplete registration is distinguishable from probe, while a healthy second integration stays available', async t => {
+  const setup = await fixture();
+  t.after(() => rm(setup.directory, { recursive: true, force: true }));
+  const file = await registerApp(setup);
+  const config = JSON.parse(await readFile(file));
+  delete config.hooks.Stop;
+  await writeFile(file, JSON.stringify(config));
+  const status = async () => (await run(setup, 'status')).data;
+  const broken = await status();
+  assert.equal(broken.apps.codex.registered, 4);
+  assert.equal(broken.apps.codex.issue, 'events');
+  assert.equal(broken.mode, 'repair');
+  assert.match(broken.notice, /登记不完整/);
+  assert.doesNotMatch(broken.notice, /已开启|诊断模式/);
+  await writeFile(file, '{malformed');
+  const ag = await registerApp(setup, 'antigravity');
+  await writeFile(setup.config, JSON.stringify({ ...original, antigravityHookMode: 'live' }));
+  const stillAvailable = await status();
+  assert.equal(stillAvailable.mode, 'live');
+  assert.equal(stillAvailable.apps.antigravity.complete, true);
+  assert.equal(stillAvailable.apps.codex.issue, 'unreadable');
+  assert.equal((await run(setup, 'disable')).data.enabled, false);
+  assert.equal(await readFile(file, 'utf8'), '{malformed');
+  await registerApp(setup);
+  const group = JSON.parse(await readFile(ag));
+  group['codex-moyu'].enabled = false;
+  await writeFile(ag, JSON.stringify(group));
+  assert.equal((await status()).apps.antigravity.issue, 'disabled');
+  group['codex-moyu'].enabled = true;
+  group['codex-moyu'].PreToolUse[0].matcher = 'missing';
+  await writeFile(ag, JSON.stringify(group));
+  assert.equal((await status()).apps.antigravity.registered, 2);
+  await rm(file);
+  const missing = await status();
+  assert.equal(missing.apps.codex.recorded, true);
+  assert.equal(missing.apps.codex.registered, 0);
+  assert.equal(missing.mode, 'repair');
 });

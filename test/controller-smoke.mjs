@@ -4,6 +4,7 @@ import path from 'node:path';
 import { mkdir, readFile, writeFile, access } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { ROOT } from '../src/config.mjs';
+import { privateRuntime, registerApp } from './fixtures.mjs';
 import { macBrowserPath } from '../src/macos.mjs';
 import { Cdp } from '../src/browser.mjs';
 import { windows } from '../src/windows.mjs';
@@ -11,11 +12,13 @@ import { windows } from '../src/windows.mjs';
 const profileName = process.platform === 'darwin' ? macBrowserPath('')?.profile : 'edge-profile';
 const directory = path.join(ROOT, '.local', `controller-smoke-${Date.now()}`);
 await mkdir(directory, { recursive: true });
-const configPath = path.join(directory, 'config.json');
+const setup = await privateRuntime(directory);
+const configPath = setup.config;
 const ag = process.argv.includes('--antigravity');
 const provider = ag ? 'antigravity' : 'codex';
 const desktop = ag ? 'DiscoverAntigravity' : 'Discover';
-const env = { ...process.env, CODEX_MOYU_DATA_DIR: directory, CODEX_MOYU_CONFIG: configPath };
+const { env } = setup;
+await registerApp(setup, provider);
 const fixture = http.createServer((req, res) => {
   res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
   res.end('<!doctype html><title>Local hook integration test</title><h1>Local hook integration test</h1><video id="media" muted controls></video><script>const audio=new AudioContext(); const oscillator=audio.createOscillator(); const destination=audio.createMediaStreamDestination(); oscillator.connect(destination); oscillator.start(); media.srcObject=destination.stream; media.play().catch(()=>{});</script>');
@@ -46,7 +49,7 @@ async function waitFor(check, label, timeout = 12000) {
 
 function hook(event, turn, session = 'local-smoke') {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [path.join(ROOT, 'bin', 'hook.mjs'), ...(ag ? ['--antigravity'] : [])], { env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, [path.join(setup.root, 'bin', 'hook.mjs'), ...(ag ? ['--antigravity'] : [])], { env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
     let stdout = '';
     child.stdout.on('data', chunk => { stdout += chunk; });
     child.on('error', reject);
@@ -62,7 +65,7 @@ function hook(event, turn, session = 'local-smoke') {
 
 function switchMode(action) {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [path.join(ROOT, 'bin', 'panel.mjs'), action], { env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, [path.join(setup.root, 'bin', 'panel.mjs'), action], { env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '';
     child.stdout.on('data', chunk => { stdout += chunk; });
     child.on('error', reject);
