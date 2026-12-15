@@ -20,12 +20,13 @@ test('legacy configs gain defaults in memory only and duplicate or invalid value
   const config = validateConfig(legacy);
   assert.equal(config.enabled, false);
   assert.equal(config.openDelaySeconds, 5);
+  assert.equal(config.motionEnabled, true);
   assert.equal(config.maxBreakMinutes, 0);
   assert.equal(config.focusMode, 'smart');
   assert.equal(config.siteMode, 'all');
   assert.equal(legacy.openDelaySeconds, undefined);
   for (const bad of [
-    { openDelaySeconds: -1 }, { openDelaySeconds: 301 }, { openDelaySeconds: 1.5 }, { focusMode: 'force' },
+    { motionEnabled: 'yes' }, { openDelaySeconds: -1 }, { openDelaySeconds: 301 }, { openDelaySeconds: 1.5 }, { focusMode: 'force' },
     { maxBreakMinutes: 181 }, { snoozeUntil: -1000 }, { siteMode: 'repeat' }, { antigravityHookMode: 'test' },
     { sites: [...legacy.sites, { url: 'HTTPS://EXAMPLE.COM:443' }] },
     { sites: Array.from({ length: 9 }, (_, i) => ({ url: 'https://example.com/' + i })) },

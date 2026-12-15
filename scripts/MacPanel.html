@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Codex Moyu</title>
 <style>
@@ -56,12 +56,19 @@ header .row{gap:15px}
 .hero p{width:57%;max-width:365px;margin-bottom:13px;line-height:1.65;color:var(--detail)}
 .hero .row{margin-top:auto;justify-content:flex-start;flex-wrap:wrap}
 .hero button{padding:10px 16px;display:flex;align-items:center;gap:8px;border:none}
-#fishArt{position:absolute;bottom:0;right:0;width:45%;height:100%;z-index:-1}
-.playing #fish{animation:drift 3.4s ease-in-out infinite alternate}
-@keyframes drift{from{transform:translateY(-3px)}to{transform:translateY(5px)}}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);padding:17px 0;margin:17px 0 13px}
+#fishArt{position:absolute;inset:0 1.5% 0 auto;width:min(40%,265px);display:grid;place-items:center;z-index:-1;pointer-events:none}
+#fish{display:block;width:92%;height:auto;transform:translateY(-3%);background:var(--poster,none) center / contain no-repeat}
+#fish.live{background:none}
+.ground{position:absolute;bottom:11%;width:68%;height:12%;background:radial-gradient(ellipse closest-side,#9653323d 0%,#96533214 66%,#96533200 100%)}
+#progress{position:absolute;inset:auto 28px 11px;height:3px;border-radius:3px;overflow:hidden;background:#af634426}
+#progress>div{height:100%;background:var(--clay);border-radius:inherit;transform-origin:left;transition:transform .48s linear}
+@keyframes arrive{from{opacity:.55;transform:translateY(3px)}to{opacity:1;transform:none}}
+#page.arrive{animation:arrive .16s ease-out}
+.no-motion *{animation:none!important;transition:none!important}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);padding:17px 0 23px;margin:12px 0 13px;border-bottom:1px solid var(--line)}
 .stats>div,.stats>button{padding:0 0 0 25px;line-height:1.45;text-align:left}
-.stats>button{border-radius:0;border:0;border-left:1px solid var(--line);font-weight:500}
+.stats>button{background:none;border-radius:0;border:0;border-left:1px solid var(--line);font-weight:500}
+.stats>button:hover:not(:disabled){background:var(--hover);filter:none}
 .stats>button:focus-visible{outline-offset:-2px}
 .stats>div+div{border-left:1px solid var(--line)}
 .stats b{font-size:28px;font-weight:500;margin-right:7px;font-variant-numeric:tabular-nums}
@@ -84,6 +91,7 @@ header .row{gap:15px}
 .site .icon{color:var(--muted)}
 .site .danger{color:var(--alert)}
 .toggle{position:relative;border-radius:18px;width:42px;height:24px;flex:none;padding:0;background:#a7a299;border:none}
+.toggle{transition:background-color .16s ease-out}
 .toggle:after{position:absolute;content:"";background:#fff;width:18px;height:18px;left:3px;top:3px;border-radius:50%;transition:transform .18s}
 .toggle[aria-checked=true]{background:var(--clay)}
 .toggle[aria-checked=true]:after{transform:translateX(18px)}
@@ -91,7 +99,7 @@ header .row{gap:15px}
 [hidden]{display:none!important}
 .options{padding:0 22px;margin-bottom:16px}
 .options:last-child{margin-bottom:0}
-.option{padding:14px 0;min-height:81px}
+.option{padding:9px 0;min-height:67px}
 .option+.option,.event+.event{border-top:1px solid var(--line)}
 .segment{display:flex;gap:1px;padding:3px;border-radius:10px;background:var(--paper)}
 .segment button{border:1px solid transparent;padding:6px 12px;font-size:13px;font-weight:450;color:var(--muted);background:none;border-radius:8px}
@@ -117,9 +125,7 @@ dialog p{overflow-wrap:anywhere}
   :root{color-scheme:dark;--ink:#f2efe8;--accent:#edaa8a;--clay:#e49977;--on-clay:#301d14;--muted:#c1b9ae;
     --line:#4d4840;--paper:#292724;--surface:#322f2b;--wash:#49372d;--off:#3b3731;--alert:#ffab9b;--ok:#efb395;
     --side:#23211f;--hover:#37332f;--selected:#54392c;--selection-ink:#ffceaf;--detail:#ded1c3;--dot:#e49977}
-  #fishArt>circle{opacity:.1}
-  #fish path.music{stroke:#ecc19e}
-  #fish g.music{fill:#ecc19e}
+  .ground{background:radial-gradient(ellipse closest-side,#120e0a52,transparent)}
   .badge{background:#e4d9c7;color:#443b33}
   .ag{background:#593d30;color:#f1ac88}
   .segment button[aria-pressed=true]{border-color:#88543c}
@@ -149,32 +155,11 @@ dialog p{overflow-wrap:anywhere}
 <div id="formError" role="alert" class="danger"></div>
 <div class="row"><button type="button" id="cancel">取消</button><button class="primary" id="ok">确认</button></div>
 </form></dialog>
+<img id="film" alt="" decoding="async" hidden data-png="/*SWIM_PNG*/">
 <template id="art">
-<svg id="fishArt" viewBox="0 0 294 226" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
-<defs><linearGradient id="water"><stop stop-color="#b99476" stop-opacity="0"/><stop offset=".32" stop-color="#b99476" stop-opacity=".35"/></linearGradient>
-<linearGradient id="gold" x2=".6" y2="1"><stop stop-color="#f0b184"/><stop offset=".6" stop-color="#dc8459"/><stop offset="1" stop-color="#c16942"/></linearGradient></defs>
-<circle cx="150" cy="112" r="99" fill="white" opacity=".25"/><circle cx="150" cy="112" r="79" fill="white" opacity=".22"/>
-<path fill="url(#water)" d="M0 170C70 142 113 180 170 160S217 171 294 149V226H0Z"/>
-<path fill="url(#water)" opacity=".6" d="M0 185Q80 208 160 185T294 179V226H0Z"/>
-<path fill="url(#water)" opacity=".7" d="M0 205Q66 193 157 205T294 199V226H0Z"/>
-<ellipse cx="146" cy="184" rx="80" ry="6" fill="#946146" opacity=".14"/>
-<path fill="white" d="M42 88Q43 100 52 101Q43 102 42 114Q40 102 31 101Q41 99 42 88M228 38Q230 47 237 48Q229 49 228 58Q226 49 219 48Q226 47 228 38M246 122Q247 128 253 129Q247 130 246 137Q245 130 239 129Q245 128 246 122"/>
-<circle cx="68" cy="73" r="7" fill="none" stroke="white" stroke-width="2"/><circle cx="50" cy="52" r="4" fill="white"/>
-<g id="fish"><g transform="rotate(-7 140 110)" stroke-linecap="round" stroke-linejoin="round">
-<path fill="#bb5f3e" d="M113 78C112 52 133 45 158 53Q168 56 175 52Q179 71 158 81Z M178 108Q203 85 216 85Q231 83 226 96L218 113Q217 116 225 128C235 146 203 142 182 122Z"/>
-<path d="M207 102Q215 96 219 95M208 126L218 132" stroke="#e9a77e" stroke-width="4"/>
-<path fill="url(#gold)" d="M74 107C76 61 148 45 183 84Q200 102 199 118Q177 161 124 160C92 159 70 139 74 107Z"/>
-<path fill="#fae4cc" d="M73 112Q103 109 130 135Q150 150 175 143Q156 159 126 160Q76 158 73 112Z"/>
-<path fill="#f0b78b" stroke="#be6243" stroke-width="2" d="M155 116Q180 111 183 127C185 139 163 139 153 123"/>
-<ellipse fill="#cb684b" cx="128" cy="120" rx="9" ry="5"/><ellipse fill="#cb684b" cx="91" cy="116" rx="7" ry="4"/>
-<path fill="none" stroke="#683b2d" stroke-width="3" d="M97 117Q101 125 110 118"/>
-<path fill="#403c38" stroke="#403c38" stroke-width="3" d="M69 89C76 85 92 85 100 91L101 97Q96 115 80 109Q73 107 69 89ZM109 92C117 89 144 94 148 98Q145 121 123 117Q110 115 109 92ZM99 94Q103 92 111 97M146 99L161 103"/>
-<path stroke="#a29b90" stroke-width="3" d="M78 99L85 91M119 106L127 97M127 108L134 100"/>
-<path d="M106 66C134 44 174 65 170 101" fill="none" stroke="#35342f" stroke-width="9"/>
-<path d="M110 63C138 47 171 70 168 91" fill="none" stroke="#ab795d" stroke-width="4"/>
-<rect x="154" y="88" width="24" height="34" rx="11" fill="#454239"/><rect x="161" y="91" width="18" height="28" rx="9" fill="#95624b"/>
-</g><path class="music" stroke="#8d523a" stroke-width="4" fill="none" d="M192 67V50L209 45V60"/><g fill="#8d523a" class="music"><ellipse cx="188" cy="67" rx="6" ry="4"/><ellipse cx="205" cy="60" rx="6" ry="4"/></g></g>
-</svg></template>
+  <div id="fishArt" aria-hidden="true"><span class="ground"></span><canvas width="384" height="288" id="fish"></canvas></div>
+  <div id="progress" hidden><div></div></div>
+</template>
 <script>
 'use strict';
 
@@ -235,7 +220,14 @@ window.moyuReceive = encoded => {
 };
 function feedback(message='',error=false) {
   clearTimeout(feedbackTimer);
-  $('#feedback').textContent=message || (state?.warning ? state.notice : '关闭面板不影响联动。设置和活动记录仅保存在本机。');
+  let note='关闭面板不影响联动。设置和活动记录仅保存在本机。';
+  if(page==='home' && state?.installed && state.mode==='live'){
+    const delay=state.openDelaySeconds?'延迟 '+state.openDelaySeconds+' 秒':'立即打开';
+    const limit=state.maxBreakMinutes?'上限 '+state.maxBreakMinutes+' 分钟':'不限时';
+    const focus=state.focusMode==='always'?'总是返回':state.focusMode==='never'?'仅收起':'智能回焦';
+    note=[delay,limit,focus].join('　·　');
+  }
+  $('#feedback').textContent=message || (state?.warning ? state.notice : note);
   $('#feedback').className=error || (!message && state?.warning) ? 'danger' : 'muted';
   feedbackTimer=message ? setTimeout(()=>feedback(),error?13000:6500) : null;
 }
@@ -248,6 +240,7 @@ function changed(flag=true) {
 }
 function updateStatus(next) {
   state=next;
+  document.documentElement.classList.toggle('no-motion',!state.motionEnabled);
   $('#service').textContent=state.warning?'需要检查':state.running?'后台已连接':'后台待命';
   if(!feedbackTimer)feedback();
 }
@@ -283,13 +276,14 @@ async function navigate(next) {
   page=next;
   $('#page').scrollTop=0;
   render(); feedback();
+  if(state.motionEnabled && !reduced.matches)$('#page').classList.add('arrive');
 }
 function badge(key){
   return `<span class="badge ${key==='antigravity'?'ag':''}">${icon(key,25)}</span>`;
 }
-function appState(app) {
+function appState(app,full=true) {
   const title=app.disabled?'应用中已停用':!app.recorded?'未接入':app.issue==='unreadable'?'配置无法读取':!app.complete?'需要修复':app.mode==='probe'?'仅诊断':'已接入';
-  const count=app.recorded ? `  ·  ${Number(app.registered)}/${Number(app.total)} 事件` : '';
+  const count=full&&app.recorded ? `  ·  ${Number(app.registered)}/${Number(app.total)} 事件` : '';
   return `<small class="${app.complete&&app.mode==='live'?'enabled':''}">${title}${count}</small>`;
 }
 const snoozed = () => state && state.snoozeUntil > Date.now();
@@ -298,20 +292,20 @@ function overview() {
   const off=!s.enabled||!s.installed||snoozed()||s.mode!=='live';
   const action = !s.installed?'接入应用':s.mode==='repair'&&!s.enabled?'检查接入':s.enabled?'关闭联动':'开启联动';
   const setup = !s.enabled||!s.installed||s.mode!=='live';
-  return `<div class="hero ${off?'off':''} ${s.stage==='playing'?'playing':''}">
+  return `<div class="hero ${off?'off':''}">
     ${$('#art').innerHTML}
     <div id="tag" class="dot"></div><h2 id="title"></h2><p id="detail"></p>
     <div class="row"><button data-action="toggle" class="primary" ${s.foreign?'disabled':''}>${icon('power')}${action}</button>
       <button data-action="${s.enabled&&s.mode==='repair'?'nav:apps':setup?'nav:sites':'snooze'}">${icon(setup?'sites':'clock')}${s.enabled&&s.mode==='repair'?'管理接入':setup?'设置网站':snoozed()?'结束专注':'专注 30 分钟'}</button>
       ${s.phase==='waiting'?'<button data-action="pause" title="解除联动，不影响原任务  ⌘P">结束等待</button>':s.phase==='working'?'<button data-action="pause">收起本轮</button>':''}</div></div>
-    <div class="stats card">
+    <div class="stats">
       <div><small>今日休息</small><br><b>${Number(s.today.count)}</b><small>次</small></div>
       <div><small>累计休息时长</small><br><b>${format(s.today.seconds)}</b></div>
       <button data-action="nav:sites" title="管理休息网站"><small>已启用网站</small><br><b>${Number(s.siteCount)}</b><small>个</small></button>
     </div>
     <div class="row"><h3>桌面应用</h3><button class="link" data-action="nav:apps">管理接入  →</button></div>
     <div class="pair">${Object.keys(names).map(key=>`<button class="card app" data-action="nav:apps">${badge(key)}
-      <span class="appName">${names[key]}${appState(s.apps[key])}</span>${icon('next',15)}</button>`).join('')}</div>`;
+      <span class="appName">${names[key]}${appState(s.apps[key],false)}</span>${icon('next',15)}</button>`).join('')}</div>`;
 }
 function tick() {
   const s=state;
@@ -321,10 +315,13 @@ function tick() {
   if(s.foreign)title='请使用原安装目录';
   else if(!s.installed){tag='首次使用';title='先接入桌面应用';detail='选择 Codex 或 Antigravity，让等待任务的时间变成一段小休息。';}
   else if(s.mode==='repair'&&s.phase==='idle'){tag='应用接入';title='需要检查接入';}
-  else if(!s.enabled)detail='提交任务时不会打开网站。重新开启后，从下一轮任务开始生效。';
+  else if(!s.enabled)detail='现在不会打开网站，开启后从下一轮任务生效。';
   else if(s.mode==='probe'){tag='仅记录事件';title='诊断模式';}
   else if(snoozed()){tag='暂时不弹窗';title='专注中  '+format((s.snoozeUntil-now+999)/1000);}
-  else if(s.stage==='delay'){tag=app+' 正在工作';title='准备休息  '+format((s.openAt-now+999)/1000);}
+  else if(s.stage==='delay'){
+    tag=app+' 正在工作';title='准备休息  '+format((s.openAt-now+999)/1000);
+    if(!s.warning)detail='任务提前结束或切换到其他应用时，会跳过本轮休息。';
+  }
   else if(s.stage==='opening'){tag=app+' 正在工作';title='正在打开网站';}
   else if(s.stage==='playing'){tag=app+' 正在工作';title='休息中  '+format((now-s.playingSince)/1000);
     if(s.limitAt)detail='最晚 '+format((s.limitAt-now+999)/1000)+' 后收起，任务提前结束也会收起。';}
@@ -334,15 +331,25 @@ function tick() {
     tag='等待下一轮任务'; title='联动已开启';
     if(detail.startsWith('已开启'))detail=(s.openDelaySeconds?'任务持续 '+s.openDelaySeconds+' 秒后':'提交后立即')+'打开网站，结束时自动收起。';
   }
+  const delay=s.stage==='delay' && s.openDelaySeconds>0;
+  const limited=s.stage==='playing' && s.limitAt>0 && s.maxBreakMinutes>0;
+  $('#progress').hidden=!delay&&!limited;
+  if(delay||limited){
+    const value=delay ? 1-(s.openAt-now)/(s.openDelaySeconds*1000) : (s.limitAt-now)/(s.maxBreakMinutes*60000);
+    $('#progress>div').style.transform='scaleX('+Math.max(0,Math.min(1,value))+')';
+  }
   $('#tag').textContent=tag;$('#title').textContent=title;$('#detail').textContent=detail;
 }
 function toggle(name,checked,action) {
   return `<button role="switch" aria-label="${esc(name)}" class="toggle" aria-checked="${checked}" data-action="${action}"></button>`;
 }
+function siteSummary(list) {
+  return `已启用 ${list.filter(s=>s.enabled).length} 个网站　·　共 ${list.length} / 8 个`;
+}
 function sitesView() {
   const list=draft.settings.sites, full=list.length>=8;
   while(removed.length && list.some(site=>site.url===removed.at(-1).site.url))removed.pop();
-  return `<div class="row"><span class="muted">已启用 ${list.filter(s=>s.enabled).length} 个网站　·　共 ${list.length} / 8 个</span>
+  return `<div class="row"><span id="siteCount" class="muted">${siteSummary(list)}</span>
     <div class="row">${removed.length&&!full?'<button class="link" data-action="undo" title="恢复刚移除的网站  ⌘Z">撤销移除</button>':''}
     <button class="primary" data-action="add" ${full?'disabled':''}>＋ 添加网站</button></div></div>
     <div class="toolbar"><small>快速添加</small>${presets.map(([name,url],i)=>{
@@ -367,7 +374,8 @@ function prefsView() {
     </div><div class="card options">
     ${row('网站打开方式',({all:'每个网站各开一个窗口。',rotate:'按列表顺序，每轮只打开一个。',random:'每轮随机抽一个，尽量避免重复。'})[s.siteMode],choices('siteMode',{all:'全部打开',rotate:'依次轮换',random:'随机一个'}))}
     ${row('任务结束时',({smart:'仅专用浏览器在前台时返回。',always:'每次都尝试返回发起应用。',never:'收起浏览器，不主动切换应用。'})[s.focusMode],choices('focusMode',{smart:'智能回焦',always:'总是返回',never:'仅收起'}))}
-    ${row('自动续播','下次打开时，尝试恢复暂停的音视频。',toggle('自动续播',s.resumePlayback,'resume'))}</div>`;
+    ${row('自动续播','下次打开时，尝试恢复暂停的音视频。',toggle('自动续播',s.resumePlayback,'resume'))}
+    ${row('界面动效','小鱼游动和切页过渡，遵循系统的动画设置。',toggle('界面动效',s.motionEnabled,'motion'))}</div>`;
 }
 
 function appsView() {
@@ -401,7 +409,7 @@ function render() {
   $('#save').disabled=!dirty||state.foreign;
   const focus=document.activeElement?.dataset?.action;
   $('#page').innerHTML=({home:overview,sites:sitesView,prefs:prefsView,apps:appsView,events:historyView})[page]();
-  tick();
+  tick(); syncMotion();
   if(focus)Array.from(document.querySelectorAll('#page button')).find(button=>button.dataset.action===focus)?.focus({preventScroll:true});
 }
 function modal(title,body,ok,callback,site) {
@@ -413,7 +421,7 @@ function modal(title,body,ok,callback,site) {
     try { const result=callback(); $('#dialog').close(); if(result instanceof Promise)result.catch(error=>feedback(error.message,true)); }
     catch(error){$('#formError').textContent=error.message;}
   };
-  $('#dialog').showModal(); $(site?'#url':'#cancel').focus();
+  $('#dialog').showModal(); syncMotion(); $(site?'#url':'#cancel').focus();
 }
 function editSite(index) {
   const sites=draft.settings.sites, adding=index===-1;
@@ -484,8 +492,17 @@ async function dispatch(key) {
   const sites=draft.settings.sites;
   if(action==='add')return editSite(-1);
   if(action==='edit')return editSite(i);
-  if(action==='site')sites[i].enabled=!sites[i].enabled;
-  else if(action==='up'||action==='down')sites.splice(i+(action==='up'?-1:1),0,sites.splice(i,1)[0]);
+  if(['site','resume','motion'].includes(action)){
+    const target=action==='site'?sites[i]:draft.settings;
+    const field=action==='site'?'enabled':action==='motion'?'motionEnabled':'resumePlayback';
+    target[field]=!target[field];
+    const toggle=Array.from(document.querySelectorAll('#page [role=switch]')).find(btn=>btn.dataset.action===key);
+    toggle?.setAttribute('aria-checked',String(target[field]));
+    if(action==='site')$('#siteCount').textContent=siteSummary(sites);
+    changed();
+    return;
+  }
+  if(action==='up'||action==='down')sites.splice(i+(action==='up'?-1:1),0,sites.splice(i,1)[0]);
   else if(action==='remove'&&sites.length>1) {
     removed.push({index:i,site:sites.splice(i,1)[0]});
     feedback('已移除。按 ⌘Z 可以撤销。');
@@ -496,7 +513,6 @@ async function dispatch(key) {
   }
   else if(action==='preset'&&sites.length<8)sites.push({name:presets[i][0],url:'https://'+presets[i][1]+'/',enabled:true});
   else if(action==='pick')draft.settings[arg]=value;
-  else if(action==='resume')draft.settings.resumePlayback=!draft.settings.resumePlayback;
   else return;
   changed();render();
 }
@@ -520,7 +536,56 @@ document.addEventListener('keydown',event=>{
 });
 setInterval(()=>{if(!document.hidden)refresh();},2500);
 setInterval(tick,500);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
+// Decode once on first use. Draw just one 384 × 288 region per frame, using
+// elapsed time so a busy main thread skips ahead instead of queuing frames.
+const reduced=matchMedia('(prefers-reduced-motion: reduce)'), film=$('#film');
+let raf=0, elapsed=0, started=0;
+function syncMotion() {
+  if(raf){
+    cancelAnimationFrame(raf);
+    elapsed+=performance.now()-started;
+    raf=0;
+  }
+  const canvas=$('#fish');
+  const enabled=!!state?.motionEnabled && !reduced.matches;
+  if(!enabled){
+    elapsed=0;
+    canvas?.classList.remove('live');
+    if(canvas)canvas.getContext('2d').clearRect(0,0,384,288);
+    const shadow=$('.ground');
+    if(shadow)shadow.style.transform='';
+  }
+  if(!enabled||!canvas||document.hidden||!document.hasFocus()||$('#dialog').open)return;
+  if(!film.hasAttribute('src')){
+    if(film.dataset.png.startsWith('iVBOR'))film.src='data:image/png;base64,'+film.dataset.png;
+    return;
+  }
+  if(!film.complete||film.naturalWidth!==3456||film.naturalHeight!==2304)return;
+  const context=canvas.getContext('2d'), shadow=$('.ground');
+  if(!context)return;
+  started=performance.now();
+  let last=-1;
+  function draw(now){
+    const frame=Math.floor(Math.max(0,elapsed+now-started)*24/1000)%72;
+    if(last!==frame){
+      context.clearRect(0,0,384,288);
+      context.drawImage(film,(frame%9)*384,Math.floor(frame/9)*288,384,288,0,0,384,288);
+      const lift=Math.sin(frame*Math.PI/36);
+      shadow.style.transform='scale('+(1-lift*.046)+','+(1-lift*.11)+')';
+      canvas.classList.add('live');
+      last=frame;
+    }
+    raf=requestAnimationFrame(draw);
+  }
+  draw(started);
+}
+$('#page').addEventListener('animationend',()=>$('#page').classList.remove('arrive'));
+film.addEventListener('load',syncMotion);
+reduced.addEventListener('change',syncMotion);
+window.addEventListener('focus',syncMotion);
+window.addEventListener('blur',syncMotion);
+$('#dialog').addEventListener('close',syncMotion);
+document.addEventListener('visibilitychange',()=>{syncMotion();if(!document.hidden)refresh();});
 refresh();
 </script>
 </body>

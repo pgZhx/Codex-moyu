@@ -60,7 +60,7 @@ function summarize(config, apps, controller, today, warning = '') {
     running: Boolean(controller), phase, stage, provider: controller?.provider || null,
     openAt: controller?.openAt || 0, playingSince: controller?.playingSince || 0, limitAt: controller?.limitAt || 0,
     snoozeUntil, today, siteCount: activeSites.length, siteMode: config.siteMode, openDelaySeconds: config.openDelaySeconds,
-    maxBreakMinutes: config.maxBreakMinutes, resumePlayback: config.resumePlayback, focusMode: config.focusMode,
+    motionEnabled: config.motionEnabled, maxBreakMinutes: config.maxBreakMinutes, resumePlayback: config.resumePlayback, focusMode: config.focusMode,
     warning: Boolean(warning || issues.length || foreign || controller?.lastError || controller?.browserWarnings?.length),
     notice: notes.join('\n'), error: null,
   };

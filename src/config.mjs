@@ -14,7 +14,7 @@ export const EVENTS = ['UserPromptSubmit', 'Stop', 'PermissionRequest', 'Interru
 export const PROVIDERS = ['codex', 'antigravity'];
 export const PROVIDER_NAMES = { codex: 'Codex', antigravity: 'Antigravity' };
 export const DEFAULTS = Object.freeze({
-  openDelaySeconds: 5, maxBreakMinutes: 0, siteMode: 'all', focusMode: 'smart', snoozeUntil: 0,
+  openDelaySeconds: 5, maxBreakMinutes: 0, siteMode: 'all', focusMode: 'smart', motionEnabled: true, snoozeUntil: 0,
 });
 export const SITE_LIMIT = 8;
 
@@ -52,6 +52,7 @@ export function validateConfig(input) {
   if (!['probe', 'live'].includes(config.hookMode)) throw new Error('hookMode 必须为 probe 或 live');
   if (config.antigravityHookMode !== undefined && !['probe', 'live'].includes(config.antigravityHookMode)) throw new Error('antigravityHookMode 必须为 probe 或 live');
   if (typeof config.enabled !== 'boolean' || typeof config.resumePlayback !== 'boolean') throw new Error('enabled 和 resumePlayback 必须为布尔值');
+  if (typeof config.motionEnabled !== 'boolean') throw new Error('界面动效必须是开关值');
   if (typeof config.browserPath !== 'string' || (config.browserPath && !path.isAbsolute(config.browserPath))) throw new Error('browserPath 必须为空或绝对路径');
   if (!['all', 'rotate', 'random'].includes(config.siteMode)) throw new Error('请选择全部打开、依次轮换或随机打开');
   if (!['smart', 'always', 'never'].includes(config.focusMode)) throw new Error('请选择智能回焦、总是返回或不主动回焦');
@@ -78,8 +79,8 @@ export async function updateConfig(change) {
 }
 
 export function preferences(config) {
-  const { sites, siteMode, openDelaySeconds, maxBreakMinutes, resumePlayback, focusMode } = config;
-  const settings = { sites, siteMode, openDelaySeconds, maxBreakMinutes, resumePlayback, focusMode };
+  const { sites, siteMode, openDelaySeconds, maxBreakMinutes, resumePlayback, focusMode, motionEnabled } = config;
+  const settings = { sites, siteMode, openDelaySeconds, maxBreakMinutes, resumePlayback, focusMode, motionEnabled };
   const revision = createHash('sha256').update(JSON.stringify(settings)).digest('hex');
   return { settings, revision };
 }

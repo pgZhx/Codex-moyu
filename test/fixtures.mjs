@@ -7,7 +7,7 @@ import { hookCommand, writeHookLauncher, mergeHooks, mergeAntigravityHooks } fro
 // these tests point to a private copy, even on an installed development machine.
 export async function privateRuntime(directory, { fonts = false } = {}) {
   const root = path.join(await realpath(directory), 'app');
-  for (const name of ['bin', 'src', 'package.json', 'scripts/WindowHelper.cs', 'scripts/MoyuMac.swift', ...(fonts ? ['fonts'] : [])]) {
+  for (const name of ['bin', 'src', 'package.json', 'scripts/WindowHelper.cs', 'scripts/MoyuMac.swift', ...(fonts ? ['fonts', 'art'] : [])]) {
     await cp(path.join(ROOT, name), path.join(root, name), { recursive: true });
   }
   const config = path.join(directory, 'config.json');

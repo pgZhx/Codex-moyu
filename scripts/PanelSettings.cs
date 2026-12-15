@@ -39,6 +39,7 @@ namespace CodexMoyu
             foreach (string name in new[] { "ModeAll", "ModeRotate", "ModeRandom", "FocusSmart", "FocusAlways", "FocusNever" })
                 Get<RadioButton>(name).Checked += delegate { Changed(); Hints(); };
             Get<CheckBox>("Resume").Click += delegate { Changed(); };
+            Get<CheckBox>("Motion").Click += delegate { Changed(); };
             SetButtons();
         }
 
@@ -122,6 +123,7 @@ namespace CodexMoyu
                 Get<TextBox>("DelaySeconds").Text = draft.openDelaySeconds.ToString();
                 Get<TextBox>("LimitMinutes").Text = draft.maxBreakMinutes.ToString();
                 Get<CheckBox>("Resume").IsChecked = draft.resumePlayback;
+                Get<CheckBox>("Motion").IsChecked = draft.motionEnabled;
                 Get<RadioButton>(draft.siteMode == "rotate" ? "ModeRotate" : draft.siteMode == "random" ? "ModeRandom" : "ModeAll").IsChecked = true;
                 Get<RadioButton>(draft.focusMode == "always" ? "FocusAlways" : draft.focusMode == "never" ? "FocusNever" : "FocusSmart").IsChecked = true;
                 Hints();
@@ -143,6 +145,7 @@ namespace CodexMoyu
             draft.openDelaySeconds = delay;
             draft.maxBreakMinutes = limit;
             draft.resumePlayback = Get<CheckBox>("Resume").IsChecked == true;
+            draft.motionEnabled = Get<CheckBox>("Motion").IsChecked == true;
             draft.siteMode = Get<RadioButton>("ModeRotate").IsChecked == true ? "rotate" : Get<RadioButton>("ModeRandom").IsChecked == true ? "random" : "all";
             draft.focusMode = Get<RadioButton>("FocusAlways").IsChecked == true ? "always" : Get<RadioButton>("FocusNever").IsChecked == true ? "never" : "smart";
             Execute("save", new { settings = draft, revision = revision }, "已保存网站和联动偏好，下一轮任务生效。", delegate(Reply reply) {

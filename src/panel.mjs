@@ -7,7 +7,7 @@ import { ROOT, readJson } from './config.mjs';
 import { openMacPanel } from './macos.mjs';
 
 const execute = promisify(execFile);
-const sources = ['ControlPanel.cs', 'PanelRuntime.cs', 'PanelSettings.cs', 'PanelApps.cs'];
+const sources = ['ControlPanel.cs', 'PanelRuntime.cs', 'PanelSettings.cs', 'PanelApps.cs', 'PanelMotion.cs'];
 const resources = ['ControlPanel.xaml', 'PanelTheme.xaml', 'PanelArt.xaml'];
 const script = name => path.join(ROOT, 'scripts', name);
 const framework = path.join(process.env.WINDIR || 'C:\\Windows', 'Microsoft.NET', 'Framework64', 'v4.0.30319');

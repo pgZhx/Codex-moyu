@@ -105,7 +105,7 @@ private final class Panel: NSObject, NSApplicationDelegate, NSWindowDelegate, WK
         node = args[2]
         script = args[3]
         let template = try String(contentsOfFile: args[4], encoding: .utf8)
-        // WKWebView renders in another process. Supply only the packaged fonts
+        // WKWebView renders in another process. Supply packaged fonts and artwork
         // as data URLs and keep the page offline, with no file-system access.
         let fonts = URL(fileURLWithPath: args[4]).deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("fonts", isDirectory: true)
@@ -118,7 +118,13 @@ private final class Panel: NSObject, NSApplicationDelegate, NSWindowDelegate, WK
             rules += "@font-face{font-family:'\(family)';font-weight:\(weight);font-display:swap;"
             rules += "src:url(data:font/ttf;base64,\(data.base64EncodedString())) format('truetype')}\n"
         }
+        let art = fonts.deletingLastPathComponent().appendingPathComponent("art", isDirectory: true)
+        if let poster = try? Data(contentsOf: art.appendingPathComponent("fish.png")) {
+            rules += ":root{--poster:url(data:image/png;base64,\(poster.base64EncodedString()))}\n"
+        }
+        let sheet = try? Data(contentsOf: art.appendingPathComponent("swim.png"))
         html = template.replacingOccurrences(of: "/*BUNDLED_FONTS*/", with: rules)
+            .replacingOccurrences(of: "/*SWIM_PNG*/", with: sheet?.base64EncodedString() ?? "")
         version = args[5]
         super.init()
     }
@@ -184,6 +190,7 @@ private final class Panel: NSObject, NSApplicationDelegate, NSWindowDelegate, WK
         }
         web.loadHTMLString(html, baseURL: nil)
         window.makeKeyAndOrderFront(nil)
+        window.makeFirstResponder(web)
         NSApp.activate(ignoringOtherApps: true)
     }
 

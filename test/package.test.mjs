@@ -49,6 +49,15 @@ const EXPECTED_FILES = [
   'fonts/MoyuSerif-Bold.ttf',
   'scripts/subset-fonts.py',
   'test/fixtures.mjs',
+  'scripts/PanelMotion.cs',
+  'art/fish.png',
+  'art/swim.png',
+  'art/README.md',
+  'scripts/render-fish.py',
+  'scripts/pack-fish.mjs',
+  'test/motion.test.mjs',
+  'docs/images/control-panel.gif',
+  'docs/images/mac-dark.png',
 ];
 const CLEAN_CONFIG = {
   enabled: true,
@@ -61,6 +70,7 @@ const CLEAN_CONFIG = {
   maxBreakMinutes: 0,
   siteMode: 'all',
   focusMode: 'smart',
+  motionEnabled: true,
 };
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 

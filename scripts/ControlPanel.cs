@@ -22,6 +22,7 @@ namespace CodexMoyu
         private static readonly string[] Pages = { "Home", "Sites", "Options", "Apps", "History" };
         private readonly Window view;
         private readonly PanelBridge bridge;
+        internal readonly PanelMotion Motion;
         private readonly DispatcherTimer poll = new DispatcherTimer();
         private readonly DispatcherTimer tick = new DispatcherTimer();
         private Forms.NotifyIcon tray;
@@ -40,6 +41,7 @@ namespace CodexMoyu
         {
             view = window;
             bridge = client;
+            Motion = new PanelMotion(window);
             Label("Version", "v" + (Environment.GetEnvironmentVariable("CODEX_MOYU_VERSION") ?? "0.4.0"));
             foreach (string name in Pages)
             {
@@ -58,6 +60,7 @@ namespace CodexMoyu
             Button("Secondary").Click += delegate { Secondary(); };
             Button("Cancel").Click += delegate { Dismiss(); };
             Button("Confirm").Click += delegate { if (confirm != null) confirm(); };
+            view.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(AnimateSwitch), true);
             InitSettings();
             InitApps();
             view.PreviewKeyDown += OnKey;
@@ -65,7 +68,8 @@ namespace CodexMoyu
             view.Closed += delegate { closed = true; };
             view.ContentRendered += OnReady;
             view.StateChanged += WindowStateChanged;
-            view.Activated += delegate { if (state != null && !closed) Refresh(false); };
+            view.Activated += delegate { RenderMotion(); if (state != null && !closed) Refresh(false); };
+            view.Deactivated += delegate { RenderMotion(); };
             poll.Interval = TimeSpan.FromSeconds(3);
             poll.Tick += delegate { Refresh(false); };
             tick.Interval = TimeSpan.FromMilliseconds(500);
@@ -146,7 +150,7 @@ namespace CodexMoyu
             Label("PageTitle", tab.Content.ToString());
             foreach (string name in Pages) Visible(name, name == key);
             Visible("EditBar", key == "Options" || key == "Sites");
-            if (SystemParameters.ClientAreaAnimation)
+            if (SystemParameters.ClientAreaAnimation && (state == null || state.motionEnabled))
                 Get<Grid>(key).BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(.55, 1, TimeSpan.FromMilliseconds(135)) { FillBehavior = FillBehavior.Stop });
             if ((key == "Sites" || key == "Options") && !dirty && !busy) LoadSettings();
             if (key == "History") Refresh(true);
@@ -166,7 +170,7 @@ namespace CodexMoyu
                     string delay = state.openDelaySeconds > 0 ? "延迟 " + state.openDelaySeconds + " 秒" : "立即打开";
                     string limit = state.maxBreakMinutes > 0 ? "上限 " + state.maxBreakMinutes + " 分钟" : "不限时";
                     string focus = state.focusMode == "always" ? "总是返回" : state.focusMode == "never" ? "仅收起" : "智能回焦";
-                    message = delay + "    ·    " + limit + "    ·    " + focus + "     /     关闭面板不影响联动";
+                    message = delay + "    ·    " + limit + "    ·    " + focus;
                 }
             }
             if (page == "Sites") message = "网站使用独立的 Edge 登录资料。上下箭头可以调整轮换顺序。";
@@ -285,7 +289,6 @@ namespace CodexMoyu
         {
             if (next == null || next.today == null || next.apps == null || !next.apps.ContainsKey("codex")
                 || !next.apps.ContainsKey("antigravity")) throw new InvalidDataException("状态信息不完整，请重新启动面板。");
-            bool wasPlaying = state != null && state.stage == "playing";
             state = next;
             valid = true;
             Label("Service", next.warning ? "需要检查" : next.running ? "后台已连接" : "后台待命");
@@ -308,18 +311,50 @@ namespace CodexMoyu
             RenderApps();
             SetButtons();
             if (messageUntil == 0) ResetMessage();
-            if (wasPlaying != (next.stage == "playing")) RenderMotion();
+            RenderMotion();
+        }
+
+        private void AnimateSwitch(object sender, RoutedEventArgs args)
+        {
+            CheckBox toggle = args.OriginalSource as CheckBox;
+            if (toggle == null || state == null || !state.motionEnabled ||
+                !SystemParameters.ClientAreaAnimation || toggle.Template == null) return;
+            FrameworkElement thumb = toggle.Template.FindName("Thumb", toggle) as FrameworkElement;
+            if (thumb == null) return;
+            TranslateTransform slide = new TranslateTransform();
+            thumb.RenderTransform = slide;
+            slide.BeginAnimation(TranslateTransform.XProperty,
+                new DoubleAnimation(toggle.IsChecked == true ? -18 : 18, 0, TimeSpan.FromMilliseconds(155)) {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop
+                });
         }
 
         private void RenderMotion()
         {
-            TranslateTransform transform = (TranslateTransform)Get<Canvas>("Fish").RenderTransform;
-            bool play = state != null && state.stage == "playing" && page == "Home" && view.IsVisible;
-            if (!play || !SystemParameters.ClientAreaAnimation) { transform.BeginAnimation(TranslateTransform.YProperty, null); return; }
-            transform.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-3, 4, TimeSpan.FromSeconds(1.9)) {
-                AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever,
-                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
-            });
+            bool visible = state != null && page == "Home" && !dialog && view.IsVisible &&
+                view.IsActive && view.WindowState != WindowState.Minimized;
+            Motion.Update(visible, state != null && state.motionEnabled && SystemParameters.ClientAreaAnimation);
+        }
+
+        private void RenderProgress(Reply s, long now)
+        {
+            bool delay = s.stage == "delay" && s.openDelaySeconds > 0;
+            bool limited = s.stage == "playing" && s.limitAt > 0 && s.maxBreakMinutes > 0;
+            Border track = Get<Border>("ProgressTrack");
+            bool animate = track.IsVisible && s.motionEnabled && SystemParameters.ClientAreaAnimation;
+            Visible("ProgressTrack", delay || limited);
+            if (!delay && !limited) return;
+            double value = delay ? 1 - (s.openAt - now) / (s.openDelaySeconds * 1000.0)
+                                 : (s.limitAt - now) / (s.maxBreakMinutes * 60000.0);
+            ScaleTransform scale = (ScaleTransform)Get<Border>("ProgressFill").RenderTransform;
+            double fraction = Math.Max(0, Math.Min(1, value));
+            if (animate)
+                scale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(fraction, TimeSpan.FromMilliseconds(440)));
+            else
+            {
+                scale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+                scale.ScaleX = fraction;
+            }
         }
 
         private void RenderClock()
@@ -334,10 +369,13 @@ namespace CodexMoyu
             if (s.foreign) { tag = "安装目录"; title = "请切换到原副本"; }
             else if (!s.installed) { tag = "首次使用"; title = "先接入桌面应用"; detail = "选择 Codex 或 Antigravity，让等待任务的时间变成一段小休息。"; }
             else if (s.mode == "repair" && s.phase == "idle") { tag = "应用接入"; title = "需要检查接入"; }
-            else if (!s.enabled) { tag = "自动联动"; title = "联动已关闭"; detail = "提交任务时不会打开网站。重新开启后，从下一轮任务开始生效。"; }
+            else if (!s.enabled) { tag = "自动联动"; title = "联动已关闭"; detail = "现在不会打开网站，开启后从下一轮任务生效。"; }
             else if (s.mode == "probe") { tag = "仅记录事件"; title = "诊断模式"; detail = "到「应用接入」切换到正式联动，即可自动打开网站。"; }
             else if (Snoozed) { tag = "暂时不弹窗"; title = "专注中  " + TimeText((s.snoozeUntil - now + 999) / 1000); }
-            else if (s.stage == "delay") { tag = app + " 正在工作"; title = "准备休息  " + TimeText((s.openAt - now + 999) / 1000); }
+            else if (s.stage == "delay") {
+                tag = app + " 正在工作"; title = "准备休息  " + TimeText((s.openAt - now + 999) / 1000);
+                if (!s.warning) detail = "任务提前结束或切换到其他应用时，会跳过本轮休息。";
+            }
             else if (s.stage == "opening") { tag = app + " 正在工作"; title = "正在打开网站"; }
             else if (s.stage == "playing") {
                 tag = app + " 正在工作";
@@ -351,6 +389,7 @@ namespace CodexMoyu
                 if (!s.warning && s.siteCount > 0 && (detail ?? "").StartsWith("已开启"))
                     detail = (s.openDelaySeconds == 0 ? "提交后立即" : "任务持续 " + s.openDelaySeconds + " 秒后") + "打开网站，结束时自动收起。";
             }
+            RenderProgress(s, now);
             Label("Eyebrow", tag);
             Label("Headline", title);
             Label("Description", detail);
@@ -362,6 +401,7 @@ namespace CodexMoyu
             if (dialog || busy) return;
             previousFocus = Keyboard.FocusedElement;
             dialog = true;
+            RenderMotion();
             confirm = accept;
             Label("DialogTitle", title);
             Label("DialogBody", body);
@@ -378,6 +418,7 @@ namespace CodexMoyu
         private void Dismiss()
         {
             dialog = false;
+            RenderMotion();
             confirm = null;
             Visible("Overlay", false);
             Get<Grid>("MainLayout").IsEnabled = true;
@@ -473,6 +514,7 @@ namespace CodexMoyu
         public void Dispose()
         {
             closed = true;
+            Motion.Dispose();
             poll.Stop();
             tick.Stop();
             if (tray != null) { tray.Visible = false; tray.ContextMenuStrip.Dispose(); tray.Dispose(); }

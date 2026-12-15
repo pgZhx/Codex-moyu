@@ -42,6 +42,7 @@ namespace CodexMoyu
                 + "Anthropic Serif Web Display Light, Anthropic Serif Web, Anthropic Serif, ./fonts/#Moyu Serif, "
                 + "Georgia, Noto Serif SC, Source Han Serif SC, SimSun";
             window.FontFamily = new System.Windows.Media.FontFamily(directory, faces);
+            window.Resources["ArtPath"] = Path.Combine(root, "art");
             window.Icon = (System.Windows.Media.ImageSource)window.FindResource("Logo");
             double scale = Math.Min(1, Math.Min((SystemParameters.WorkArea.Width - 12) / 928,
                 (SystemParameters.WorkArea.Height - 12) / 650));
@@ -98,6 +99,7 @@ namespace CodexMoyu
         public string focusMode { get; set; }
         public int openDelaySeconds { get; set; }
         public int maxBreakMinutes { get; set; }
+        public bool motionEnabled { get; set; }
         public bool resumePlayback { get; set; }
     }
 
@@ -149,6 +151,7 @@ namespace CodexMoyu
         public int siteCount { get; set; }
         public int openDelaySeconds { get; set; }
         public int maxBreakMinutes { get; set; }
+        public bool motionEnabled { get; set; }
         public string focusMode { get; set; }
         public Today today { get; set; }
         public Dictionary<string, AppStatus> apps { get; set; }

@@ -98,13 +98,37 @@ namespace CodexMoyu
             Shot("overview");
             CheckFonts();
             Shot("overview-150", 1.5);
+            await panel.Motion.Load();
+            panel.Motion.Frame(17);
+            Shot("swim17");
+            panel.Motion.Frame(53);
+            Shot("swim53");
+            Check(!File.ReadAllBytes(Path.Combine(directory, "swim17.png"))
+                .SequenceEqual(File.ReadAllBytes(Path.Combine(directory, "swim53.png"))), "different animation frames");
+            if (Environment.GetEnvironmentVariable("MOYU_CAPTURE_LOOP") == "1")
+                for (int frame = 0; frame < 72; frame++)
+                {
+                    panel.Motion.Frame(frame);
+                    Shot("loop-" + frame.ToString("000"));
+                }
+            panel.Motion.Frame(0);
+            snapshot.stage = "delay"; snapshot.phase = "working"; snapshot.provider = "codex";
+            snapshot.openAt = (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds + 2600;
+            panel.Render(snapshot);
+            Shot("delay");
+            Check(Get<Border>("ProgressTrack").IsVisible, "delay progress");
+            double progress = ((ScaleTransform)Get<Border>("ProgressFill").RenderTransform).ScaleX;
+            Check(progress > .35 && progress < .7, "progress follows remaining delay");
             snapshot.stage = "playing"; snapshot.phase = "working"; snapshot.provider = "antigravity";
             snapshot.playingSince = (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds - 66000;
             snapshot.notice = "Antigravity 正在工作，任务结束后会收起专用窗口。";
+            snapshot.maxBreakMinutes = 5;
+            snapshot.limitAt = snapshot.playingSince + 300000;
             panel.Render(snapshot);
             Shot("playing");
             snapshot.stage = snapshot.phase = "waiting";
             panel.Render(snapshot);
+            Check(!Get<Border>("ProgressTrack").IsVisible, "no countdown while waiting");
             Check(Get<Button>("Pause").Content.ToString() == "结束等待", "release waiting turn");
             Check(Get<Button>("Pause").IsVisible, "active pause");
             panel.Render(await bridge.Call("status"));
@@ -135,6 +159,9 @@ namespace CodexMoyu
             Check(Get<StackPanel>("SiteList").Children.Count == 4, "add site");
             await Page("Options");
             Shot("unsaved");
+            Check(Get<CheckBox>("Motion").IsChecked == true, "motion default");
+            Get<CheckBox>("Motion").IsChecked = false;
+            Get<CheckBox>("Motion").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Click("DelayUp");
             Get<RadioButton>("ModeRotate").IsChecked = true;
             Get<TextBox>("LimitMinutes").Text = "10";
@@ -143,6 +170,12 @@ namespace CodexMoyu
             Settings result = (await bridge.Call("settings")).settings;
             Check(result.sites.Count == 4 && result.sites[3].name == "我的示例网站" &&
                 result.sites[1].name == "哔哩哔哩" && result.sites[1].enabled && result.openDelaySeconds == 6 && result.siteMode == "rotate" && result.maxBreakMinutes == 10, "saved preferences");
+            Check(!result.motionEnabled && result.resumePlayback, "motion separate from media");
+            Get<CheckBox>("Motion").IsChecked = true;
+            Get<CheckBox>("Motion").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Click("Save");
+            await Wait(() => Get<TextBlock>("DirtyMark").Visibility == Visibility.Collapsed, "motion saved");
+            Check((await bridge.Call("settings")).settings.motionEnabled, "motion restored");
             Click("LimitDown"); Click("Revert"); Click("Confirm");
             await Wait(() => Get<TextBox>("LimitMinutes").Text == "10", "revert");
             Shot("options");
@@ -161,7 +194,7 @@ namespace CodexMoyu
             Shot("compact");
             Click("Toggle");
             await Wait(() => Text("Headline") == "联动已关闭", "disable");
-            Console.WriteLine("PASS: WPF rendering, navigation, switch, snooze, duplicate rejection, edit, save and revert.");
+            Console.WriteLine("PASS: WPF rendering, sprite animation, progress, motion setting, navigation, switch, snooze, duplicate rejection, edit, save and revert.");
             exit = 0;
         }
 

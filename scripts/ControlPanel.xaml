@@ -63,6 +63,12 @@
             <Border Name="Hero" CornerRadius="16" Background="#F4E7DC">
               <Grid>
                 <!--ART-->
+                <Border Name="ProgressTrack" Visibility="Collapsed" Height="3" Background="#26AF6344" CornerRadius="2"
+                        VerticalAlignment="Bottom" Margin="28,0,28,11" IsHitTestVisible="False">
+                  <Border Name="ProgressFill" Background="{StaticResource Clay}" CornerRadius="2">
+                    <Border.RenderTransform><ScaleTransform ScaleX="0"/></Border.RenderTransform>
+                  </Border>
+                </Border>
                 <StackPanel Margin="28,24,0,0" Width="390" HorizontalAlignment="Left" VerticalAlignment="Top">
                   <StackPanel Orientation="Horizontal" Height="21">
                     <Ellipse Name="StateDot" Width="8" Height="8" Fill="#BF603F" Margin="0,0,8,0"/>
@@ -90,8 +96,8 @@
                 </StackPanel>
               </Grid>
             </Border>
-            <Border Grid.Row="2" Style="{StaticResource Card}">
-              <Grid Margin="0,22">
+            <Border Grid.Row="2" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
+              <Grid Margin="0,18,0,24">
                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
                 <StackPanel Margin="26,0">
                   <TextBlock Text="今日休息" Style="{StaticResource Muted}"/>
@@ -107,7 +113,7 @@
                   </StackPanel>
                 </Border>
                 <Button Grid.Column="2" Name="GoSites" Style="{StaticResource Quiet}" Foreground="{StaticResource Ink}" HorizontalContentAlignment="Stretch" Padding="16,0" Margin="10,0" FontWeight="Medium">
-                  <Grid>
+                  <Grid Height="65">
                     <StackPanel>
                       <TextBlock Text="已启用网站" Style="{StaticResource Muted}" FontWeight="Medium"/>
                       <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
@@ -147,7 +153,7 @@
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="16"/><RowDefinition/><RowDefinition Height="68"/></Grid.RowDefinitions>
             <Border Style="{StaticResource Card}" Padding="22,4">
               <StackPanel>
-                <Grid Height="88">
+                <Grid Height="76">
                   <StackPanel VerticalAlignment="Center">
                     <TextBlock Style="{StaticResource Section}" Text="打开延迟"/>
                     <TextBlock Style="{StaticResource Muted}" Text="任务在倒计时内结束就跳过，0 秒立即打开。" Margin="0,6,0,0"/>
@@ -160,7 +166,7 @@
                   </StackPanel>
                 </Grid>
                 <Border Height="1" Background="{StaticResource Line}"/>
-                <Grid Height="88">
+                <Grid Height="76">
                   <StackPanel VerticalAlignment="Center">
                     <TextBlock Style="{StaticResource Section}" Text="单次休息上限"/>
                     <TextBlock Style="{StaticResource Muted}" Text="到时自动收起窗口，0 分钟表示不限时。" Margin="0,6,0,0"/>
@@ -176,7 +182,7 @@
             </Border>
             <Border Grid.Row="2" Style="{StaticResource Card}" Padding="22,4">
               <Grid>
-                <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="1"/><RowDefinition/><RowDefinition Height="1"/><RowDefinition/></Grid.RowDefinitions>
+                <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="1"/><RowDefinition/><RowDefinition Height="1"/><RowDefinition/><RowDefinition Height="1"/><RowDefinition/></Grid.RowDefinitions>
                 <StackPanel VerticalAlignment="Center">
                   <TextBlock Style="{StaticResource Section}" Text="网站打开方式"/>
                   <TextBlock Name="SiteModeHint" Style="{StaticResource Muted}" Margin="0,6,0,0"/>
@@ -206,6 +212,12 @@
                   <TextBlock Style="{StaticResource Muted}" Text="再次打开时，尝试恢复上次暂停的音视频。" Margin="0,6,0,0"/>
                 </StackPanel>
                 <CheckBox Grid.Row="4" Name="Resume" Style="{StaticResource Switch}" HorizontalAlignment="Right" AutomationProperties.Name="自动续播"/>
+                <Border Grid.Row="5" Background="{StaticResource Line}"/>
+                <StackPanel Grid.Row="6" VerticalAlignment="Center">
+                  <TextBlock Style="{StaticResource Section}" Text="界面动效"/>
+                  <TextBlock Style="{StaticResource Muted}" Text="小鱼游动和切页过渡，遵循系统的动画设置。" Margin="0,4,0,0"/>
+                </StackPanel>
+                <CheckBox Grid.Row="6" Name="Motion" Style="{StaticResource Switch}" HorizontalAlignment="Right" AutomationProperties.Name="界面动效"/>
               </Grid>
             </Border>
           </Grid>

@@ -1,55 +1,17 @@
-<Viewbox Width="294" Height="226" HorizontalAlignment="Right" VerticalAlignment="Center"
-         IsHitTestVisible="False" Stretch="Uniform">
-  <Canvas Width="294" Height="226" ClipToBounds="True">
-    <Canvas.Clip><RectangleGeometry Rect="-25,0,319,226" RadiusX="16" RadiusY="16"/></Canvas.Clip>
-    <Canvas.OpacityMask>
-      <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-        <GradientStop Color="#00FFFFFF" Offset="0.04"/><GradientStop Color="White" Offset="0.24"/>
-      </LinearGradientBrush>
-    </Canvas.OpacityMask>
-    <!-- Sunlit water, drawn in device-independent units. -->
-    <Ellipse Width="199" Height="199" Canvas.Left="51" Canvas.Top="12" Fill="#6DFFFDF6"/>
-    <Ellipse Width="157" Height="157" Canvas.Left="72" Canvas.Top="33" Fill="#6CFFFAF0"/>
-    <Path Data="M12,169 C79,136 101,177 165,161 C209,150 222,166 258,153 C270,148 287,149 294,151 L294,203 Q294,226 271,226 L16,226 Z" Fill="#42C8B399"/>
-    <Path Data="M-4,192 C83,181 84,206 173,183 S236,197 304,168 L304,206 Q300,232 270,232 L5,232 Z" Fill="#47C29D7E"/>
-    <Path Data="M0,210 C80,177 94,221 166,202 C224,187 225,218 301,197 L300,230 L0,230 Z" Fill="#59B69177"/>
-    <Ellipse Canvas.Left="67" Canvas.Top="180" Width="152" Height="11" Fill="#28946146"/>
-    <Path Stroke="#CCAB92" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M40,166 q8,-3 16,0 M197,197 q10,-3 21,0 M218,170 q6,-3 14,0"/>
-    <Path Fill="White" Data="M42,88 Q43,100 52,101 Q43,102 42,114 Q40,102 31,101 Q41,99 42,88 M228,38 Q230,47 237,48 Q229,49 228,58 Q226,49 219,48 Q226,47 228,38 M246,122 Q247,128 253,129 Q247,130 246,137 Q245,130 239,129 Q245,128 246,122"/>
-    <Ellipse Width="15" Height="15" Canvas.Left="61" Canvas.Top="64" Stroke="#FFFCF5" StrokeThickness="2.5"/>
-    <Ellipse Width="7" Height="7" Canvas.Left="46" Canvas.Top="48" Fill="White"/>
-    <Ellipse Width="9" Height="9" Canvas.Left="254" Canvas.Top="78" Stroke="#FFFAF1" StrokeThickness="2"/>
-    <Ellipse Width="6" Height="6" Canvas.Left="54" Canvas.Top="137" Fill="#CCFFFFFF"/>
-    <Canvas Name="Fish" Width="290" Height="200" RenderTransformOrigin="0.5,0.56">
-      <Canvas.RenderTransform><TranslateTransform Y="0"/></Canvas.RenderTransform>
-      <Canvas RenderTransformOrigin="0.49,0.55" Width="290" Height="200">
-        <Canvas.RenderTransform><RotateTransform Angle="-7"/></Canvas.RenderTransform>
-        <Path Data="M113,78 C112,52 133,45 158,53 Q168,56 175,52 Q179,71 158,81 L117,83 Z" Fill="#AE573B"/>
-        <Path Data="M178,108 Q203,85 216,85 Q231,83 226,96 L218,113 Q217,116 225,128 C235,146 203,142 182,122 Z" Fill="#BB5F3E"/>
-        <Path Data="M207,102 Q215,96 219,95 M208,126 L218,132" Stroke="#E9A77E" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-        <Path Data="M74,107 C76,61 148,45 183,84 Q200,102 199,118 Q177,161 124,160 C92,159 70,139 74,107 Z">
-          <Path.Fill><LinearGradientBrush StartPoint="0,0" EndPoint=".6,1"><GradientStop Color="#F0B184" Offset="0"/><GradientStop Color="#DC8459" Offset="0.56"/><GradientStop Color="#C16942" Offset="1"/></LinearGradientBrush></Path.Fill>
-        </Path>
-        <Path Data="M73,112 Q103,109 130,135 Q150,150 175,143 Q156,159 126,160 Q76,158 73,112 Z" Fill="#FAE4CC"/>
-        <Path Data="M155,116 Q180,111 183,127 C185,139 163,139 153,123" Stroke="#BE6243" StrokeThickness="2" Fill="#F0B78B"/>
-        <Path Data="M86,86 Q106,65 132,70" Stroke="#FBE3C0" StrokeThickness="4" Opacity=".75" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-        <Ellipse Canvas.Left="84" Canvas.Top="112" Width="14" Height="7" Fill="#CB6A4B"/>
-        <Ellipse Canvas.Left="119" Canvas.Top="116" Width="19" Height="9" Fill="#CB684B"/>
-        <Path Data="M97,117 Q101,125 110,118" Stroke="#693D2F" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-        <!-- Sunglasses -->
-        <Path Data="M69,89 C76,85 92,85 100,91 L101,97 Q96,115 80,109 Q73,107 69,89 Z M109,92 C117,89 144,94 148,98 Q145,121 123,117 Q110,115 109,92 Z" Fill="#403C38" Stroke="#403C38" StrokeThickness="2.5" StrokeLineJoin="Round"/>
-        <Path Data="M99,94 Q103,92 111,97 M146,99 L161,103" Stroke="#403C38" StrokeThickness="5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-        <Path Data="M78,99 L85,91 M119,106 L127,97 M127,108 L134,100" Stroke="#A29B90" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-        <!-- Headphones -->
-        <Path Data="M106,66 C134,44 174,65 170,101" Stroke="#35342F" StrokeThickness="9" StrokeStartLineCap="Round"/>
-        <Path Data="M110,63 C138,47 171,70 168,91" Stroke="#AB795D" StrokeThickness="4" StrokeStartLineCap="Round"/>
-        <Rectangle Canvas.Left="154" Canvas.Top="88" Width="24" Height="34" RadiusX="11" RadiusY="11" Fill="#454239"/>
-        <Rectangle Canvas.Left="161" Canvas.Top="91" Width="18" Height="28" RadiusX="9" RadiusY="9" Fill="#95624B"/>
-        <Path Data="M168,96 Q174,96 174,101" Stroke="#E8E2CB" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-      </Canvas>
-      <Path Data="M192,67 V50 L209,45 V60" Stroke="#8D523A" StrokeThickness="3.5" StrokeLineJoin="Round"/>
-      <Ellipse Width="11" Height="8" Canvas.Left="183" Canvas.Top="63" Fill="#8D523A"/>
-      <Ellipse Width="11" Height="8" Canvas.Left="200" Canvas.Top="56" Fill="#8D523A"/>
-    </Canvas>
-  </Canvas>
-</Viewbox>
+<Grid Width="265" Height="214" HorizontalAlignment="Right" VerticalAlignment="Center"
+      IsHitTestVisible="False" Margin="0,0,10,0">
+  <Ellipse Width="181" Height="27" VerticalAlignment="Bottom" Margin="0,0,9,18" Name="FishShadow">
+    <Ellipse.Fill>
+      <RadialGradientBrush>
+        <GradientStop Color="#3D965332" Offset="0"/>
+        <GradientStop Color="#14965332" Offset="0.66"/>
+        <GradientStop Color="#00965332" Offset="1"/>
+      </RadialGradientBrush>
+    </Ellipse.Fill>
+    <Ellipse.RenderTransform>
+      <ScaleTransform CenterX="90" CenterY="13.5"/>
+    </Ellipse.RenderTransform>
+  </Ellipse>
+  <Rectangle Name="Fish" Width="244" Height="183" Margin="0,0,0,10"
+             RenderOptions.BitmapScalingMode="HighQuality"/>
+</Grid>

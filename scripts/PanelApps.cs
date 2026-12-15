@@ -135,7 +135,8 @@ namespace CodexMoyu
                 string text = app.disabled ? "应用中已停用" : !app.recorded ? "未接入" : app.issue == "unreadable" ? "配置无法读取" : !app.complete ? "需要修复" :
                     app.mode == "probe" ? "仅诊断" : "已接入";
                 string suffix = app.recorded ? "  ·  " + app.registered + "/" + app.total + " 事件" : "";
-                summaries[key].Text = text + suffix;
+                summaries[key].Text = text;
+                summaries[key].ToolTip = text + suffix;
                 summaries[key].Foreground = Ink(app.complete && app.mode == "live" ? "#994B2D" : app.recorded ? "#944328" : "#71695E");
                 registrations[key].Text = text + suffix;
                 registrations[key].Foreground = summaries[key].Foreground;

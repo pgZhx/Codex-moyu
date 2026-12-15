@@ -89,6 +89,15 @@ export const PUBLIC_FILES = Object.freeze([
   'fonts/MoyuSerif-Bold.ttf',
   'scripts/subset-fonts.py',
   'test/fixtures.mjs',
+  'scripts/PanelMotion.cs',
+  'art/fish.png',
+  'art/swim.png',
+  'art/README.md',
+  'scripts/render-fish.py',
+  'scripts/pack-fish.mjs',
+  'test/motion.test.mjs',
+  'docs/images/control-panel.gif',
+  'docs/images/mac-dark.png',
 ]);
 
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
@@ -338,6 +347,7 @@ export async function buildPortable({ root = DEFAULT_ROOT, outputDir, platform =
       maxBreakMinutes: 0,
       siteMode: 'all',
       focusMode: 'smart',
+      motionEnabled: true,
     }, null, 2)}\n`, 'utf8');
     add('moyu.config.json', cleanConfig);
     const manifestText = [...manifest.keys()].sort().map(name => `${manifest.get(name)}  ${name}\n`).join('');
