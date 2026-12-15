@@ -7,10 +7,11 @@ import { Browser } from './browser.mjs';
 import { Companion } from './companion.mjs';
 import { sanitizeEvent } from './state.mjs';
 import { windows } from './windows.mjs';
-import { CONTROL_FILE, createLocalServer, logEvent, recordDuration } from './local.mjs';
+import { packageVersion, CONTROL_FILE, createLocalServer, logEvent, recordDuration } from './local.mjs';
 
+const APP_VERSION = packageVersion();
 let release, server, companion;
-let shuttingDown = false;
+let shuttingDown = false, retiring = false;
 
 // Preserve event order without blocking the hook response or the window path.
 let writing = Promise.resolve();
@@ -39,9 +40,9 @@ async function stop() {
 }
 
 async function handle(method, route, body) {
-  if (shuttingDown) throw new Error('控制器正在退出');
+  if (shuttingDown || retiring) throw new Error('控制器正在退出');
   if (method === 'GET' && route === '/status') {
-    return { running: true, protocol: 2, pid: process.pid, ...companion.status() };
+    return { running: true, version: APP_VERSION, protocol: 2, pid: process.pid, ...companion.status() };
   }
   if (method !== 'POST') throw new Error('未知请求');
   if (route === '/event') {
@@ -51,7 +52,14 @@ async function handle(method, route, body) {
   }
   if (route === '/pause') companion.pause();
   else if (route === '/reload') companion.reload(await loadConfig(), body?.preferencesOnly === true);
-  else if (route === '/shutdown') setImmediate(() => { void stop(); });
+  else if (route === '/shutdown') {
+    const snapshot = companion.status();
+    if (body?.idleOnly && (snapshot.phase !== 'idle' || !snapshot.settled)) {
+      throw new Error('本轮任务未结束，请稍后重试');
+    }
+    retiring = true;
+    setImmediate(() => { void stop(); });
+  }
   else throw new Error('未知请求');
   return { ok: true };
 }

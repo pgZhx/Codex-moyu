@@ -152,6 +152,10 @@ test('break limit starts after show, is not extended by another submit, and manu
   await f.advance(64000);
   assert.equal(f.c.status().stage, 'playing');
   assert.equal(f.c.status().limitAt, 165000);
+  assert.equal(f.c.status().openAt - f.c.status().delaySince, 5000);
+  f.c.reload({ ...f.config, maxBreakMinutes: 0, openDelaySeconds: 1 }, true);
+  assert.equal(f.c.status().limitAt - f.c.status().playingSince, 60000);
+  assert.equal(f.c.status().openAt - f.c.status().delaySince, 5000);
   f.event('UserPromptSubmit', 'follow-up');
   await f.advance(1000);
   assert.equal(f.c.status().reason, 'time_limit');

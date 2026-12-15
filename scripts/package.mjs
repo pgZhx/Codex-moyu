@@ -89,7 +89,7 @@ export const PUBLIC_FILES = Object.freeze([
   'fonts/MoyuSerif-Bold.ttf',
   'scripts/subset-fonts.py',
   'test/fixtures.mjs',
-  'scripts/PanelMotion.cs',
+  'scripts/PanelMotion.cs', 'scripts/PanelPalette.cs',
   'art/fish.png',
   'art/swim.png',
   'art/README.md',
@@ -98,6 +98,7 @@ export const PUBLIC_FILES = Object.freeze([
   'test/motion.test.mjs',
   'docs/images/control-panel.gif',
   'docs/images/mac-dark.png',
+  'docs/images/windows-dark.png',
 ]);
 
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;

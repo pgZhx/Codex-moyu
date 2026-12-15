@@ -31,14 +31,14 @@ async function main() {
   console.log('✓  Swift、AppKit 和 WebKit 本机助手可用');
   await checkLocalPort();
   console.log('✓  仅在本机访问的临时端口已验证并关闭');
-  for (const name of ['fonts/MoyuSerif-Regular.ttf', 'fonts/MoyuSerif-Bold.ttf', 'bin/panel.mjs']) {
+  for (const name of ['fonts/MoyuSerif-Regular.ttf', 'fonts/MoyuSerif-Bold.ttf', 'bin/panel.mjs', 'art/fish.png', 'art/swim.png']) {
     await access(path.join(ROOT, name));
   }
   const template = await readFile(path.join(ROOT, 'scripts/MacPanel.html'), 'utf8');
-  if (!template.includes('/*BUNDLED_FONTS*/')) throw new Error('面板文件不完整，请重新解压。');
+  if (!template.includes('/*BUNDLED_FONTS*/') || !template.includes('/*SWIM_PNG*/')) throw new Error('面板文件不完整，请重新解压。');
   const config = await loadConfig();
   const browser = await findEdge(config.browserPath);
-  console.log('✓  面板资源、字体和设置可读取  ·  浏览器  ' + path.basename(browser));
+  console.log('✓  界面、动画、字体和设置可读取  ·  浏览器  ' + path.basename(browser));
   const apps = await installations();
   let supported = 0;
   for (const provider of ['codex', 'antigravity']) {

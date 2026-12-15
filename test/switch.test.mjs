@@ -184,3 +184,64 @@ test('an incomplete registration is distinguishable from probe, while a healthy 
   assert.equal(missing.apps.codex.registered, 0);
   assert.equal(missing.mode, 'repair');
 });
+
+test('in-place upgrades compare against the running version and keep local preferences and hooks', { skip: !['win32', 'darwin'].includes(process.platform) }, async () => {
+  const setup = await fixture();
+  try {
+    const hooksFile = await register(setup);
+    const hooksBefore = await readFile(hooksFile);
+    const settings = await readFile(setup.config);
+    const pkg = path.join(setup.root, 'package.json');
+    const originalPackage = await readFile(pkg, 'utf8');
+    const { version } = JSON.parse(originalPackage);
+    await writeFile(pkg, JSON.stringify({ ...JSON.parse(originalPackage), version: '0.0.1' }));
+    const initial = await run(setup, 'start', 'moyu.mjs');
+    assert.equal(initial.data.controllerVersion, '0.0.1');
+    await writeFile(pkg, originalPackage);
+    const current = (await run(setup, 'status')).data;
+    assert.equal(current.appVersion, version);
+    assert.equal(current.controllerVersion, '0.0.1');
+    assert.equal(current.controllerUpdate, 'ready');
+    const update = await run(setup, 'update-controller');
+    assert.equal(update.code, 0, update.stdout);
+    assert.equal(update.data.controllerVersion, version);
+    assert.equal(update.data.controllerUpdate, null);
+    assert.equal(update.data.running, true);
+    assert.deepEqual(await readFile(setup.config), settings);
+    assert.deepEqual(await readFile(hooksFile), hooksBefore);
+    const file = path.join(setup.directory, 'controller.json');
+    const before = await readFile(file);
+    await run(setup, 'update-controller');
+    assert.deepEqual(await readFile(file), before, 'already current should not restart');
+  } finally {
+    await run(setup, 'stop', 'moyu.mjs').catch(() => {});
+    await rm(setup.directory, { recursive: true, force: true });
+  }
+});
+
+test('an upgrade refuses to stop a busy controller or one that became active during confirmation', async () => {
+  const setup = await fixture();
+  const token = randomBytes(32).toString('hex');
+  let reads = 0, idle = false, stops = 0;
+  const server = createLocalServer(token, async (method, route) => {
+    if (method === 'GET' && route === '/status') {
+      const phase = idle && ++reads === 1 ? 'idle' : 'working';
+      return { running: true, phase, settled: true, pid: process.pid };
+    }
+    stops++;
+    throw new Error('Unexpected action');
+  });
+  try {
+    await register(setup);
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    await writeFile(path.join(setup.directory, 'controller.json'), JSON.stringify({ token, port: server.address().port, pid: process.pid }));
+    assert.equal((await run(setup, 'status')).data.controllerUpdate, 'busy');
+    assert.match((await run(setup, 'update-controller')).data.error, /本轮任务未结束/);
+    idle = true;
+    assert.match((await run(setup, 'update-controller')).data.error, /后台状态已变化/);
+    assert.equal(stops, 0);
+  } finally {
+    server.closeAllConnections(); await new Promise(resolve => server.close(resolve));
+    await rm(setup.directory, { recursive: true, force: true });
+  }
+});

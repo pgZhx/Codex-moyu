@@ -52,6 +52,17 @@ namespace CodexMoyu
             using (Stream file = File.Create(Path.Combine(directory, name + ".png"))) encoder.Save(file);
         }
 
+        private static void CaptureDark(string name)
+        {
+            PanelPalette.Apply(window, true);
+            window.UpdateLayout();
+            Check(((SolidColorBrush)window.Background).Color.ToString() == "#FF292724", "dark canvas");
+            Shot(name + "-dark");
+            PanelPalette.Apply(window, false);
+            window.UpdateLayout();
+            Check(((SolidColorBrush)window.Background).Color.ToString() == "#FFFAF9F5", "light canvas");
+        }
+
         private static async Task Page(string name)
         {
             Get<RadioButton>("Nav" + name).IsChecked = true;
@@ -85,7 +96,24 @@ namespace CodexMoyu
         {
             await Wait(() => Get<Button>("Toggle").IsEnabled, "initial status");
             Check(Text("Headline") == "联动已关闭", "initial switch");
+            PanelPalette.Apply(window, false);
             Shot("off");
+            Reply version = await bridge.Call("status");
+            Check(!version.running && !Get<Button>("UpdateController").IsVisible, "no update on first launch");
+            version.running = true;
+            version.controllerUpdate = "busy";
+            panel.Render(version);
+            Check(!Get<Button>("UpdateController").IsVisible && Text("LocalHint") == "本轮结束后可切换", "busy version guard");
+            version.controllerUpdate = "ready";
+            panel.Render(version);
+            Click("UpdateController");
+            Check(Text("DialogTitle").Contains("当前版本"), "switch version dialog");
+            Click("Cancel");
+            version.controllerVersion = version.appVersion;
+            version.controllerUpdate = null;
+            panel.Render(version);
+            Check(Text("Version").Contains("版本一致"), "visible matching version");
+            panel.Render(await bridge.Call("status"));
             Click("Toggle");
             await Wait(() => Text("Headline") == "联动已开启", "enable");
             Reply snapshot = await bridge.Call("status");
@@ -96,6 +124,7 @@ namespace CodexMoyu
             snapshot.today = new Today { count = 3, seconds = 495 };
             panel.Render(snapshot);
             Shot("overview");
+            CaptureDark("overview");
             CheckFonts();
             Shot("overview-150", 1.5);
             await panel.Motion.Load();
@@ -116,6 +145,9 @@ namespace CodexMoyu
             snapshot.openAt = (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds + 2600;
             panel.Render(snapshot);
             Shot("delay");
+            snapshot.delaySince = snapshot.openAt - 5000;
+            snapshot.openDelaySeconds = 0;
+            panel.Render(snapshot);
             Check(Get<Border>("ProgressTrack").IsVisible, "delay progress");
             double progress = ((ScaleTransform)Get<Border>("ProgressFill").RenderTransform).ScaleX;
             Check(progress > .35 && progress < .7, "progress follows remaining delay");
@@ -126,6 +158,9 @@ namespace CodexMoyu
             snapshot.limitAt = snapshot.playingSince + 300000;
             panel.Render(snapshot);
             Shot("playing");
+            snapshot.maxBreakMinutes = 0;
+            panel.Render(snapshot);
+            Check(Get<Border>("ProgressTrack").IsVisible, "limit unaffected by next-round edits");
             snapshot.stage = snapshot.phase = "waiting";
             panel.Render(snapshot);
             Check(!Get<Border>("ProgressTrack").IsVisible, "no countdown while waiting");
@@ -140,6 +175,7 @@ namespace CodexMoyu
             await Page("Sites");
             await Wait(() => Get<StackPanel>("SiteList").Children.Count == 3, "load sites");
             Shot("sites");
+            CaptureDark("sites");
             StackPanel rows = Get<StackPanel>("SiteList");
             Border second = (Border)rows.Children[1];
             DockPanel row = (DockPanel)second.Child;
@@ -153,6 +189,7 @@ namespace CodexMoyu
             Click("Confirm");
             Check(Text("DialogError").Contains("已经"), "inline duplicate validation");
             Shot("duplicate");
+            CaptureDark("duplicate");
             Get<TextBox>("SiteUrl").Text = "example.com/demo?item=1&color=red";
             Get<TextBox>("SiteName").Text = "我的示例网站";
             Click("Confirm");
@@ -179,8 +216,10 @@ namespace CodexMoyu
             Click("LimitDown"); Click("Revert"); Click("Confirm");
             await Wait(() => Get<TextBox>("LimitMinutes").Text == "10", "revert");
             Shot("options");
+            CaptureDark("options");
             await Page("Apps");
             Shot("apps");
+            CaptureDark("apps");
             await Page("History");
             panel.RenderHistory(new List<Activity> {
                 new Activity { at = DateTimeOffset.Now.ToString("o"), kind = "break_end", provider = "antigravity", durationSeconds = 88 },
@@ -188,13 +227,14 @@ namespace CodexMoyu
                 new Activity { at = DateTimeOffset.Now.AddMinutes(-2).ToString("o"), kind = "break_start", provider = "antigravity" },
             });
             Shot("history");
+            CaptureDark("history");
             await Page("Home");
             window.Width = 720; window.Height = 505;
             await Task.Delay(120);
             Shot("compact");
             Click("Toggle");
             await Wait(() => Text("Headline") == "联动已关闭", "disable");
-            Console.WriteLine("PASS: WPF rendering, sprite animation, progress, motion setting, navigation, switch, snooze, duplicate rejection, edit, save and revert.");
+            Console.WriteLine("PASS: WPF rendering, live light/dark themes, sprite animation, progress, motion setting, navigation, switch, snooze, duplicate rejection, edit, save and revert.");
             exit = 0;
         }
 

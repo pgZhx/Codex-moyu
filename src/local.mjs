@@ -1,10 +1,15 @@
 import http from 'node:http';
+import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { appendFile, mkdir, stat, rename, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { DATA_DIR, ROOT, readJson, atomicJson } from './config.mjs';
 import { optionalJson } from './files.mjs';
 
+// Keep the hook and installer independent of panel metadata. Require caches
+// the version in each process, even if a new package is unpacked over it.
+const require = createRequire(import.meta.url);
+export const packageVersion = () => require('../package.json').version;
 export const CONTROL_FILE = path.join(DATA_DIR, 'controller.json');
 export const LOG_FILE = path.join(DATA_DIR, 'events.jsonl');
 const SUMMARY_FILE = path.join(DATA_DIR, 'today.json');
@@ -59,7 +64,7 @@ export async function request(route, body, timeout = 2000, descriptor) {
   return result;
 }
 
-export async function shutdownController(timeout = 30000) {
+export async function shutdownController(timeout = 30000, { idlePid } = {}) {
   let descriptor;
   try { descriptor = await readJson(CONTROL_FILE); }
   catch (error) { if (error.code === 'ENOENT') return false; throw error; }
@@ -72,7 +77,11 @@ export async function shutdownController(timeout = 30000) {
     throw new Error('无法连接已记录的控制器；请先暂停专用窗口并检查状态，不会强制结束进程');
   }
   if (status.pid !== descriptor.pid) throw new Error('控制器身份已变化，请稍后重试');
-  await request('/shutdown', {}, 2000, descriptor);
+  const idleOnly = idlePid !== undefined;
+  if (idleOnly && (status.pid !== idlePid || status.phase !== 'idle' || !status.settled)) {
+    throw new Error('后台状态已变化，请在任务结束后重试');
+  }
+  await request('/shutdown', idleOnly ? { idleOnly: true } : {}, 2000, descriptor);
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
     let current;

@@ -45,7 +45,8 @@ export class Companion {
       phase: current?.phase || 'idle', session: current?.session || null,
       provider: current ? current.provider || 'codex' : null,
       stage: active?.stage || (this.pending ? 'returning' : current?.phase || 'idle'),
-      openAt: active?.openAt || null, playingSince: active?.playingSince || null, limitAt: active?.limitAt || null,
+      delaySince: active?.delaySince ?? null, openAt: active?.openAt || null,
+      playingSince: active?.playingSince || null, limitAt: active?.limitAt || null,
       browserPort: this.browser?.port || null, codexCaptured: active?.window?.application === 'codex',
       captured: Boolean(active?.window), focus: this.focus, lastError: this.lastError, reason: this.reason,
       settled: !this.pending && (!active || active.stage === 'playing'), revision,
@@ -84,7 +85,7 @@ export class Companion {
     const sites = selectSites(config, this.lastUrl);
     if (!sites.length) { this.state.release(); this.reason = 'no_sites'; return; }
     const openAt = submittedAt + config.openDelaySeconds * 1000;
-    const cycle = { provider, config: { ...config, sites }, stage: 'delay', openAt };
+    const cycle = { provider, config: { ...config, sites }, stage: 'delay', delaySince: submittedAt, openAt };
     this.active = cycle;
     // Capture immediately, before a user can switch from the submitting window.
     this.windows(provider === 'antigravity' ? 'DiscoverAntigravity' : 'Discover').then(snapshot => {
@@ -139,7 +140,7 @@ export class Companion {
       if (cycle.config.siteMode !== 'all') this.lastUrl = cycle.config.sites[0].url;
       void this.record({ kind: 'break_start', provider: cycle.provider });
       if (cycle.config.maxBreakMinutes) {
-        cycle.limitAt = this.now() + cycle.config.maxBreakMinutes * 60000;
+        cycle.limitAt = cycle.playingSince + cycle.config.maxBreakMinutes * 60000;
         cycle.timer = this.clock.setTimeout(() => {
           if (current()) this.pause('time_limit');
         }, cycle.limitAt - this.now());

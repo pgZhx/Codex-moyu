@@ -12,7 +12,7 @@
   --serif:'Moyu Anthropic','Anthropic Serif Web','Anthropic Serif Web Display Light','Anthropic Serif','Moyu Serif',Georgia,'Noto Serif SC','Source Han Serif SC','Songti SC',SimSun,serif;
   --ink:#302e2a;--accent:#a7492c;--clay:#b4502f;--on-clay:#fff;--muted:#6b665e;--line:#e3dfd6;
   --paper:#faf9f5;--surface:#fffefa;--wash:#f4e6d9;--off:#efece4;--alert:#a13c30;--ok:#994b2d;
-  --side:#f0eee7;--hover:#e9e6de;--selected:#f0dacb;--selection-ink:#843a21;--detail:#5f5449;--dot:#bd6040;
+  --side:#f0eee7;--hover:#e9e6de;--selected:#f0dacb;--selection-ink:#843a21;--detail:#5f5449;--dot:#bd6040;--track:#928d84;--thumb:#fff;
 }
 *{box-sizing:border-box}
 body{margin:0;accent-color:var(--clay);display:grid;grid-template-columns:202px 1fr;height:100vh;background:var(--paper);font:500 14px/1.6 var(--serif);color:var(--ink);user-select:none}
@@ -40,6 +40,8 @@ nav button:not([aria-current=true]):hover{background:var(--hover)}
 aside footer{margin:auto 10px 0;color:var(--muted);font-size:12px;border-top:1px solid var(--line);padding-top:18px}
 #service{font-size:13px;color:var(--ink);margin-bottom:6px}
 #service.dot:before{background:var(--dot)}
+#updateController{font-size:12px;padding:0}
+#updateController[hidden]{display:none}
 .dot:before{content:"";width:8px;height:8px;display:inline-block;vertical-align:1px;background:var(--ok);margin-right:8px;border-radius:50%}
 svg{display:block;flex:none}
 main{display:flex;flex-direction:column;min-height:0;min-width:0;padding:0 32px}
@@ -90,9 +92,8 @@ header .row{gap:15px}
 .site .row{gap:2px}
 .site .icon{color:var(--muted)}
 .site .danger{color:var(--alert)}
-.toggle{position:relative;border-radius:18px;width:42px;height:24px;flex:none;padding:0;background:#a7a299;border:none}
-.toggle{transition:background-color .16s ease-out}
-.toggle:after{position:absolute;content:"";background:#fff;width:18px;height:18px;left:3px;top:3px;border-radius:50%;transition:transform .18s}
+.toggle{position:relative;border-radius:18px;width:42px;height:24px;flex:none;padding:0;background:var(--track);border:none;transition:background-color .16s ease-out}
+.toggle:after{position:absolute;content:"";background:var(--thumb);width:18px;height:18px;left:3px;top:3px;border-radius:50%;transition:transform .18s}
 .toggle[aria-checked=true]{background:var(--clay)}
 .toggle[aria-checked=true]:after{transform:translateX(18px)}
 #edit{padding-top:14px}
@@ -124,12 +125,11 @@ dialog p{overflow-wrap:anywhere}
 @media(prefers-color-scheme:dark){
   :root{color-scheme:dark;--ink:#f2efe8;--accent:#edaa8a;--clay:#e49977;--on-clay:#301d14;--muted:#c1b9ae;
     --line:#4d4840;--paper:#292724;--surface:#322f2b;--wash:#49372d;--off:#3b3731;--alert:#ffab9b;--ok:#efb395;
-    --side:#23211f;--hover:#37332f;--selected:#54392c;--selection-ink:#ffceaf;--detail:#ded1c3;--dot:#e49977}
+    --side:#23211f;--hover:#37332f;--selected:#54392c;--selection-ink:#ffceaf;--detail:#ded1c3;--dot:#e49977;--track:#938b81;--thumb:#292724}
   .ground{background:radial-gradient(ellipse closest-side,#120e0a52,transparent)}
   .badge{background:#e4d9c7;color:#443b33}
   .ag{background:#593d30;color:#f1ac88}
   .segment button[aria-pressed=true]{border-color:#88543c}
-  .toggle[aria-checked=true]:after{background:#3d2a21}
 }
 </style>
 </head>
@@ -139,7 +139,10 @@ dialog p{overflow-wrap:anywhere}
 <path fill="#c46645" d="M3 24Q15 3 34 16L46 7Q43 22 47 35L34 29Q14 44 3 24Z"/><path fill="#f6c5a5" d="M18 24Q30 18 29 27Q28 33 18 24Z"/>
 <circle cx="13" cy="22" r="2.5" fill="#342720"/><g fill="#c46645"><circle cx="5" cy="12" r="3.5"/><circle cx="12" cy="5" r="2.5"/></g></svg>Codex Moyu</div>
 <nav aria-label="主导航"></nav>
-<footer><div id="service" class="dot">正在读取状态</div>仅在本机运行<br>macOS · 测试版</footer>
+<footer><div id="service" class="dot">正在读取状态</div>
+  <span id="serviceHint">仅在本机运行</span>
+  <button id="updateController" class="link" hidden data-action="update-controller">切换到新版后台 →</button>
+  <div id="version">macOS · 测试版</div></footer>
 </aside>
 <main>
 <header><h1>联动概览</h1><div class="row"><small id="pending" hidden>有未保存的更改</small><button id="refresh" class="icon" data-action="refresh" aria-label="刷新" title="刷新状态 ⌘R"></button></div></header>
@@ -241,7 +244,13 @@ function changed(flag=true) {
 function updateStatus(next) {
   state=next;
   document.documentElement.classList.toggle('no-motion',!state.motionEnabled);
-  $('#service').textContent=state.warning?'需要检查':state.running?'后台已连接':'后台待命';
+  $('#service').textContent=state.warning?'需要检查':state.controllerUpdate?'后台版本不同':state.running?'后台已连接':'后台待命';
+  const matches=state.running && state.appVersion && state.controllerVersion===state.appVersion;
+  $('#version').textContent='v'+state.appVersion+(matches?' · 版本一致':' · Mac 测试版');
+  $('#version').title='面板 v'+state.appVersion+'\n后台 '+(!state.running?'未启动':state.controllerVersion?'v'+state.controllerVersion:'未标记版本');
+  $('#serviceHint').textContent=state.controllerUpdate==='busy'?'本轮结束后可切换':'仅在本机运行';
+  $('#serviceHint').hidden=state.controllerUpdate==='ready';
+  $('#updateController').hidden=state.controllerUpdate!=='ready';
   if(!feedbackTimer)feedback();
 }
 async function refresh(manual=false) {
@@ -331,11 +340,13 @@ function tick() {
     tag='等待下一轮任务'; title='联动已开启';
     if(detail.startsWith('已开启'))detail=(s.openDelaySeconds?'任务持续 '+s.openDelaySeconds+' 秒后':'提交后立即')+'打开网站，结束时自动收起。';
   }
-  const delay=s.stage==='delay' && s.openDelaySeconds>0;
-  const limited=s.stage==='playing' && s.limitAt>0 && s.maxBreakMinutes>0;
+  const countdown=s.delaySince?s.openAt-s.delaySince:s.openDelaySeconds*1000;
+  const duration=s.limitAt-s.playingSince;
+  const delay=s.stage==='delay' && countdown>0;
+  const limited=s.stage==='playing' && duration>0 && s.playingSince>0;
   $('#progress').hidden=!delay&&!limited;
   if(delay||limited){
-    const value=delay ? 1-(s.openAt-now)/(s.openDelaySeconds*1000) : (s.limitAt-now)/(s.maxBreakMinutes*60000);
+    const value=delay ? 1-(s.openAt-now)/countdown : (s.limitAt-now)/duration;
     $('#progress>div').style.transform='scaleX('+Math.max(0,Math.min(1,value))+')';
   }
   $('#tag').textContent=tag;$('#title').textContent=title;$('#detail').textContent=detail;
@@ -460,6 +471,10 @@ async function dispatch(key) {
     feedback(names[arg]+'  '+result.version+' · 检查通过，'+(result.desktopRunning?'已识别桌面应用。':'请打开桌面应用。'));
   });
   if(state.foreign) {feedback('请从原安装目录打开控制面板。',true);return;}
+  if(action==='update-controller' && state.controllerUpdate==='ready'){
+    return modal('切换到当前版本的后台？','将重启空闲的摸鱼助手后台，保留现有网站、开关和应用接入。不会下载文件。',
+      '切换后台',()=>act(()=>mutate(action,null,'后台已切换到当前版本。')));
+  }
   if(action==='toggle'){
     if(!state.installed||(state.mode==='repair'&&!state.enabled))return act(()=>navigate('apps'));
     return act(()=>mutate(state.enabled?'disable':'enable',null,state.enabled?'已关闭联动。':'已开启，从下一轮生效。'));

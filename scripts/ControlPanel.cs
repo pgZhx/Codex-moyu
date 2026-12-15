@@ -55,6 +55,11 @@ namespace CodexMoyu
             Button("GoSites").Click += delegate { Navigate("Sites"); };
             Button("GoApps").Click += delegate { Navigate("Apps"); };
             Button("Refresh").Click += delegate { Refresh(true); };
+            Button("UpdateController").Click += delegate {
+                if (state == null || state.controllerUpdate != "ready") return;
+                ShowDialog("切换到当前版本的后台？", "将重启空闲的摸鱼助手后台，保留现有网站、开关和应用接入。不会下载文件。",
+                    "切换后台", delegate { Dismiss(); Execute("update-controller", null, "后台已切换到当前版本。"); });
+            };
             Button("Pause").Click += delegate { PauseNow(); };
             Button("Toggle").Click += delegate { Toggle(); };
             Button("Secondary").Click += delegate { Secondary(); };
@@ -68,7 +73,13 @@ namespace CodexMoyu
             view.Closed += delegate { closed = true; };
             view.ContentRendered += OnReady;
             view.StateChanged += WindowStateChanged;
-            view.Activated += delegate { RenderMotion(); if (state != null && !closed) Refresh(false); };
+            view.Activated += delegate {
+                if (closed) return;
+                PanelPalette.FollowSystem(view);
+                RenderMotion();
+                if (state != null) Refresh(false);
+            };
+            Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
             view.Deactivated += delegate { RenderMotion(); };
             poll.Interval = TimeSpan.FromSeconds(3);
             poll.Tick += delegate { Refresh(false); };
@@ -77,6 +88,16 @@ namespace CodexMoyu
                 if (messageUntil > 0 && Now >= messageUntil) ResetMessage();
                 if (page == "Home" && state != null) RenderClock();
             };
+        }
+
+        private void OnUserPreferenceChanged(object sender, Microsoft.Win32.UserPreferenceChangedEventArgs args)
+        {
+            if (view.Dispatcher.HasShutdownStarted) return;
+            view.Dispatcher.BeginInvoke(new Action(delegate {
+                if (closed) return;
+                PanelPalette.FollowSystem(view);
+                RenderMotion();
+            }));
         }
 
         private void OnReady(object sender, EventArgs args)
@@ -186,7 +207,7 @@ namespace CodexMoyu
             TextBlock feedback = Get<TextBlock>("Feedback");
             feedback.Text = (message ?? "").Trim().Replace("\n", "  ");
             feedback.ToolTip = message;
-            feedback.Foreground = Ink(error ? "#A13C30" : milliseconds == 0 ? "#6B665E" : "#964128");
+            feedback.SetResourceReference(TextBlock.ForegroundProperty, error ? "Alert" : milliseconds == 0 ? "Secondary" : "Success");
             messageUntil = milliseconds == 0 ? 0 : Now + milliseconds;
         }
 
@@ -207,6 +228,10 @@ namespace CodexMoyu
                 valid = false;
                 if (closed) return;
                 Label("Service", "状态未确认");
+                Visible("UpdateController", false);
+                Visible("LocalHint", true);
+                Label("LocalHint", "请刷新本机状态");
+                if (state != null) Label("Version", "v" + state.appVersion);
                 Label("Headline", "读取状态失败");
                 Label("Description", "请检查配置文件，修复后点击右上方刷新。");
                 SetButtons();
@@ -247,13 +272,16 @@ namespace CodexMoyu
             Get<StackPanel>("Navigation").IsEnabled = !busy;
             Button("Pause").IsEnabled = can && (state.phase == "working" || state.phase == "waiting");
             Button("Refresh").IsEnabled = !busy;
+            Button("UpdateController").IsEnabled = can && state.controllerUpdate == "ready";
             Get<Grid>("Sites").IsEnabled = !busy && !loading && draft != null;
             Get<Grid>("Options").IsEnabled = !busy && !loading && draft != null;
             Get<Grid>("Apps").IsEnabled = !busy && state != null && !state.foreign;
             Button("Save").IsEnabled = can && dirty && !loading;
             Button("Revert").IsEnabled = !busy && !loading;
             Visible("Working", busy);
-            Get<ProgressBar>("Working").IsIndeterminate = busy;
+            bool animate = busy && SystemParameters.ClientAreaAnimation && (state == null || state.motionEnabled);
+            Get<ProgressBar>("Working").IsIndeterminate = animate;
+            Get<ProgressBar>("Working").Value = animate ? 0 : 100;
             if (tray == null) return;
             trayToggle.Enabled = can && state.installed && (state.enabled || state.mode != "repair");
             trayToggle.Text = state != null && state.enabled ? "关闭联动" : "开启联动";
@@ -291,8 +319,16 @@ namespace CodexMoyu
                 || !next.apps.ContainsKey("antigravity")) throw new InvalidDataException("状态信息不完整，请重新启动面板。");
             state = next;
             valid = true;
-            Label("Service", next.warning ? "需要检查" : next.running ? "后台已连接" : "后台待命");
-            Get<System.Windows.Shapes.Ellipse>("ServiceDot").Fill = Ink(next.warning ? "#BB5939" : "#C06644");
+            bool update = next.controllerUpdate != null;
+            bool matches = next.running && !String.IsNullOrEmpty(next.controllerVersion) && next.controllerVersion == next.appVersion;
+            Label("Service", next.warning ? "需要检查" : update ? "后台版本不同" : next.running ? "后台已连接" : "后台待命");
+            Label("Version", "v" + next.appVersion + (matches ? "  ·  版本一致" : ""));
+            Get<TextBlock>("Version").ToolTip = "面板 v" + next.appVersion + "\n后台 " +
+                (!next.running ? "未启动" : String.IsNullOrEmpty(next.controllerVersion) ? "未标记版本" : "v" + next.controllerVersion);
+            Label("LocalHint", next.controllerUpdate == "busy" ? "本轮结束后可切换" : "仅在本机运行");
+            Visible("LocalHint", next.controllerUpdate != "ready");
+            Visible("UpdateController", next.controllerUpdate == "ready");
+            Get<System.Windows.Shapes.Ellipse>("ServiceDot").SetResourceReference(System.Windows.Shapes.Shape.FillProperty, next.warning ? "Alert" : "Dot");
             Label("SiteCount", next.siteCount.ToString());
             Label("TodayCount", next.today.count.ToString());
             Label("ToggleText", !next.installed ? "接入应用" : next.mode == "repair" && !next.enabled ? "检查接入" : next.enabled ? "关闭联动" : "开启联动");
@@ -305,8 +341,8 @@ namespace CodexMoyu
             Button("Pause").Content = next.phase == "waiting" ? "结束等待" : "收起本轮";
             Button("Pause").ToolTip = next.phase == "waiting" ? "解除当前会话的联动，不影响原任务  Ctrl+P" : "暂停媒体，收起专用窗口  Ctrl+P";
             bool active = next.enabled && next.installed && !Snoozed && next.mode == "live";
-            Get<Border>("Hero").Background = Ink(Snoozed ? "#EAE9E0" : active ? "#F4E6D9" : "#EFECE4");
-            Get<System.Windows.Shapes.Ellipse>("StateDot").Fill = Ink(active ? "#BD6040" : "#918675");
+            Get<Border>("Hero").SetResourceReference(Border.BackgroundProperty, Snoozed ? "HeroFocus" : active ? "HeroActive" : "HeroOff");
+            Get<System.Windows.Shapes.Ellipse>("StateDot").SetResourceReference(System.Windows.Shapes.Shape.FillProperty, active ? "Dot" : "Inactive");
             RenderClock();
             RenderApps();
             SetButtons();
@@ -338,14 +374,16 @@ namespace CodexMoyu
 
         private void RenderProgress(Reply s, long now)
         {
-            bool delay = s.stage == "delay" && s.openDelaySeconds > 0;
-            bool limited = s.stage == "playing" && s.limitAt > 0 && s.maxBreakMinutes > 0;
+            // A settings edit changes the next round, never the running clock.
+            double countdown = s.delaySince > 0 ? s.openAt - s.delaySince : s.openDelaySeconds * 1000.0;
+            double duration = s.limitAt - s.playingSince;
+            bool delay = s.stage == "delay" && countdown > 0;
+            bool limited = s.stage == "playing" && duration > 0 && s.playingSince > 0;
             Border track = Get<Border>("ProgressTrack");
             bool animate = track.IsVisible && s.motionEnabled && SystemParameters.ClientAreaAnimation;
             Visible("ProgressTrack", delay || limited);
             if (!delay && !limited) return;
-            double value = delay ? 1 - (s.openAt - now) / (s.openDelaySeconds * 1000.0)
-                                 : (s.limitAt - now) / (s.maxBreakMinutes * 60000.0);
+            double value = delay ? 1 - (s.openAt - now) / countdown : (s.limitAt - now) / duration;
             ScaleTransform scale = (ScaleTransform)Get<Border>("ProgressFill").RenderTransform;
             double fraction = Math.Max(0, Math.Min(1, value));
             if (animate)
@@ -514,6 +552,7 @@ namespace CodexMoyu
         public void Dispose()
         {
             closed = true;
+            Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
             Motion.Dispose();
             poll.Stop();
             tick.Stop();

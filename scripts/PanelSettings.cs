@@ -253,8 +253,6 @@ namespace CodexMoyu
             StackPanel list = Get<StackPanel>("SiteList");
             list.Children.Clear();
             SiteCountChanged();
-            string[] colors = { "#F3DFD2", "#F0E6D7", "#E9E2DB", "#EAE1D8" };
-            string[] inks = { "#934932", "#805B3C", "#775449", "#5E5145" };
             for (int i = 0; i < draft.sites.Count; i++)
             {
                 int index = i;
@@ -264,10 +262,12 @@ namespace CodexMoyu
                 card.Child = row;
                 string letter = StringInfo.GetNextTextElement(item.name).ToUpperInvariant();
                 Border avatar = new Border {
-                    Height = 40, Width = 40, Background = Ink(colors[i % 4]), CornerRadius = new CornerRadius(12),
+                    Height = 40, Width = 40, CornerRadius = new CornerRadius(12),
                     Margin = new Thickness(0, 0, 14, 0), Child = new TextBlock { Text = letter, FontSize = 17,
-                        Foreground = Ink(inks[i % 4]), FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center }
+                        FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center }
                 };
+                avatar.SetResourceReference(Border.BackgroundProperty, "SiteTile" + (i % 4));
+                ((TextBlock)avatar.Child).SetResourceReference(TextBlock.ForegroundProperty, "SiteInk" + (i % 4));
                 DockPanel.SetDock(avatar, Dock.Left);
                 row.Children.Add(avatar);
                 StackPanel actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(14, 0, 0, 0) };
@@ -283,7 +283,7 @@ namespace CodexMoyu
                     draft.sites.RemoveAt(index); RenderSites(); Changed(); Feedback("已从列表移除。按 Ctrl+Z 可以撤销。");
                 });
                 remove.IsEnabled = draft.sites.Count > 1;
-                remove.Foreground = Ink("#A13C30");
+                remove.SetResourceReference(Control.ForegroundProperty, "Alert");
                 actions.Children.Add(up);
                 actions.Children.Add(down);
                 actions.Children.Add(edit);

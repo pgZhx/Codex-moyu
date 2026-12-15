@@ -35,6 +35,7 @@ namespace CodexMoyu
             string markup = Resource("ControlPanel.xaml").Replace("<!--THEME-->", Resource("PanelTheme.xaml"))
                 .Replace("<!--ART-->", Resource("PanelArt.xaml"));
             Window window = (Window)XamlReader.Parse(markup);
+            PanelPalette.FollowSystem(window);
             string root = Path.GetDirectoryName(Path.GetDirectoryName(script));
             Uri directory = new Uri(Path.GetFullPath(root) + Path.DirectorySeparatorChar, UriKind.Absolute);
             // Load private faces from this copy only. No registry or permanent font installation.
@@ -140,9 +141,13 @@ namespace CodexMoyu
         public bool installed { get; set; }
         public bool foreign { get; set; }
         public bool running { get; set; }
+        public string appVersion { get; set; }
+        public string controllerVersion { get; set; }
+        public string controllerUpdate { get; set; }
         public string phase { get; set; }
         public string stage { get; set; }
         public string provider { get; set; }
+        public long delaySince { get; set; }
         public long openAt { get; set; }
         public long playingSince { get; set; }
         public long limitAt { get; set; }

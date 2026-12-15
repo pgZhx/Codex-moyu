@@ -49,7 +49,7 @@ const EXPECTED_FILES = [
   'fonts/MoyuSerif-Bold.ttf',
   'scripts/subset-fonts.py',
   'test/fixtures.mjs',
-  'scripts/PanelMotion.cs',
+  'scripts/PanelMotion.cs', 'scripts/PanelPalette.cs',
   'art/fish.png',
   'art/swim.png',
   'art/README.md',
@@ -58,6 +58,7 @@ const EXPECTED_FILES = [
   'test/motion.test.mjs',
   'docs/images/control-panel.gif',
   'docs/images/mac-dark.png',
+  'docs/images/windows-dark.png',
 ];
 const CLEAN_CONFIG = {
   enabled: true,

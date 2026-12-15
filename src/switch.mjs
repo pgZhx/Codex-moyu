@@ -1,6 +1,6 @@
 import { loadConfig, modeFor, preferences, settingsPatch, updateConfig, PROVIDER_NAMES } from './config.mjs';
 import { installations } from './installer.mjs';
-import { dailySummary, request, shutdownController } from './local.mjs';
+import { packageVersion, dailySummary, request, ensureController, shutdownController } from './local.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
 
 async function writable() {
@@ -20,6 +20,10 @@ function summarize(config, apps, controller, today, warning = '') {
   const snoozeUntil = config.snoozeUntil > Date.now() ? config.snoozeUntil : 0;
   const phase = controller?.phase || 'idle';
   const stage = controller?.stage || phase;
+  const different = controller?.running && controller.version !== packageVersion();
+  const controllerUpdate = different && installed && !foreign
+    ? phase === 'idle' && controller.settled ? 'ready' : 'busy'
+    : null;
   const source = PROVIDER_NAMES[controller?.provider] || '助手';
   const notes = [];
   if (foreign) notes.push('此目录不是当前安装副本，请从原安装目录打开面板。');
@@ -57,8 +61,10 @@ function summarize(config, apps, controller, today, warning = '') {
   return {
     enabled: config.enabled, installed, foreign, mode: repair ? 'repair' : probe ? 'probe' : 'live',
     apps: Object.fromEntries(Object.entries(apps).map(([name, app]) => [name, { ...app, mode: modeFor(config, name) }])),
+    appVersion: packageVersion(), controllerVersion: controller?.version || null, controllerUpdate,
     running: Boolean(controller), phase, stage, provider: controller?.provider || null,
-    openAt: controller?.openAt || 0, playingSince: controller?.playingSince || 0, limitAt: controller?.limitAt || 0,
+    delaySince: controller?.delaySince || 0, openAt: controller?.openAt || 0,
+    playingSince: controller?.playingSince || 0, limitAt: controller?.limitAt || 0,
     snoozeUntil, today, siteCount: activeSites.length, siteMode: config.siteMode, openDelaySeconds: config.openDelaySeconds,
     motionEnabled: config.motionEnabled, maxBreakMinutes: config.maxBreakMinutes, resumePlayback: config.resumePlayback, focusMode: config.focusMode,
     warning: Boolean(warning || issues.length || foreign || controller?.lastError || controller?.browserWarnings?.length),
@@ -99,6 +105,23 @@ async function sync(config, apps, action = 'reload', preferencesOnly = false) {
     if (error.code === 'ENOENT') return summarize(config, apps, null, today, action === 'pause' ? '后台未运行，请手动检查已有的专用窗口。' : '');
     return summarize(config, apps, null, today, (action === 'pause' ? '' : '设置已保存，但') + '无法通知后台，请手动检查专用窗口。');
   }
+}
+
+// Explicit user action only. Do not touch settings, registrations or an
+// active break, even if a new task arrived after the confirmation dialog.
+export async function updateController() {
+  const apps = await writable();
+  const config = await loadConfig();
+  const prior = await request('/status', undefined, 1500);
+  const status = summarize(config, apps, prior, await dailySummary());
+  if (!status.controllerUpdate) return status;
+  if (status.controllerUpdate !== 'ready' || !Number.isSafeInteger(prior.pid)) {
+    throw new Error('本轮任务未结束，请稍后重试');
+  }
+  await shutdownController(17000, { idlePid: prior.pid });
+  const next = await ensureController(5000);
+  if (next.version !== packageVersion()) throw new Error('后台版本未确认，请重新打开面板检查');
+  return switchStatus();
 }
 
 export async function setEnabled(enabled) {

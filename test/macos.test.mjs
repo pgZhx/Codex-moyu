@@ -103,10 +103,40 @@ test('the local WebKit panel parses and includes offline fonts, keyboard access 
 test('the Mac and Windows interfaces share warm paper, ink and terracotta with no former teal theme', async () => {
   const read = file => readFile(path.join(ROOT, 'scripts', file), 'utf8');
   for (const files of [['MacPanel.html'], ['PanelTheme.xaml', 'ControlPanel.xaml', 'PanelArt.xaml',
-    'PanelSettings.cs', 'PanelApps.cs', 'ControlPanel.cs']]) {
+    'PanelSettings.cs', 'PanelApps.cs', 'PanelPalette.cs', 'ControlPanel.cs']]) {
     const all = (await Promise.all(files.map(read))).join('\n').toLowerCase();
-    for (const hex of ['#faf9f5', '#302e2a', '#b4502f', '#c46645']) assert.ok(all.includes(hex), hex);
+    for (const hex of ['#faf9f5', '#302e2a', '#b4502f', '#c46645', '#292724', '#f2efe8', '#e49977', '#54392c']) assert.ok(all.includes(hex), hex);
     assert.doesNotMatch(all, /#(?:143d41|087666|087563|2a5759|9de7cc|656c51|bec8a2|777b65)|--teal/);
     assert.match(all, /anthropic serif/);
+  }
+});
+
+test('both desktop palettes keep text, buttons, selections and switch handles readable', async () => {
+  const source = await readFile(path.join(ROOT, 'scripts', 'PanelPalette.cs'), 'utf8');
+  const css = (await readFile(path.join(ROOT, 'scripts', 'MacPanel.html'), 'utf8')).toLowerCase();
+  const palette = new Map(Array.from(
+    source.matchAll(/\{ "(\w+)",\s+"(#[0-9a-f]{6})", "(#[0-9a-f]{6})" \}/gi),
+    ([, key, light, dark]) => [key, [light.toLowerCase(), dark.toLowerCase()]],
+  ));
+  function luminance(hex) {
+    const components = hex.slice(1).match(/../g).map(c => Number.parseInt(c, 16) / 255);
+    const [r, g, b] = components.map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+  for (let mode = 0; mode < 2; ++mode) {
+    for (const [key, name] of Object.entries({ Ink: 'ink', Canvas: 'paper', Paper: 'surface', Clay: 'clay',
+      Secondary: 'muted', Accent: 'accent', Selection: 'selected', Track: 'track', Detail: 'detail', HeroActive: 'wash' })) {
+      assert.ok(css.includes('--' + name + ':' + palette.get(key)[mode]), key);
+    }
+    for (const [fore, back, minimum = 4.5] of [
+      ['Ink', 'Canvas'], ['Secondary', 'Paper'], ['Dim', 'Side'], ['HeroTag', 'HeroActive'],
+      ['Accent', 'HeroActive'], ['Accent', 'Paper'], ['Detail', 'HeroActive'], ['OnClay', 'Clay'],
+      ['SelectedInk', 'Selection'], ['Success', 'Paper'], ['Alert', 'Paper'],
+      ['Track', 'Paper', 3], ['Thumb', 'Track', 3], ['Thumb', 'Clay', 3],
+    ]) {
+      const [darker, lighter] = [fore, back].map(key => luminance(palette.get(key)[mode])).sort((a,b) => a-b);
+      const ratio = (lighter + 0.05) / (darker + 0.05);
+      assert.ok(ratio >= minimum, `${fore} over ${back} in palette ${mode}: ${ratio}`);
+    }
   }
 });

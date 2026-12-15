@@ -1,13 +1,6 @@
 <Grid Width="265" Height="214" HorizontalAlignment="Right" VerticalAlignment="Center"
       IsHitTestVisible="False" Margin="0,0,10,0">
-  <Ellipse Width="181" Height="27" VerticalAlignment="Bottom" Margin="0,0,9,18" Name="FishShadow">
-    <Ellipse.Fill>
-      <RadialGradientBrush>
-        <GradientStop Color="#3D965332" Offset="0"/>
-        <GradientStop Color="#14965332" Offset="0.66"/>
-        <GradientStop Color="#00965332" Offset="1"/>
-      </RadialGradientBrush>
-    </Ellipse.Fill>
+  <Ellipse Width="181" Height="27" VerticalAlignment="Bottom" Margin="0,0,9,18" Name="FishShadow" Fill="{DynamicResource Ground}">
     <Ellipse.RenderTransform>
       <ScaleTransform CenterX="90" CenterY="13.5"/>
     </Ellipse.RenderTransform>

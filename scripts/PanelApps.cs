@@ -22,25 +22,18 @@ namespace CodexMoyu
         {
             bool codex = key == "codex";
             Grid drawing = new Grid { Width = 25, Height = 25 };
-            if (codex)
-            {
-                drawing.Children.Add(new Path { Data = Geometry.Parse("M3,5 L10,12 3,19 M13,19 H22"),
-                    Stroke = Brushes.White, StrokeLineJoin = PenLineJoin.Round, StrokeThickness = 2.6, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round });
-            }
-            else
-            {
-                LinearGradientBrush gradient = new LinearGradientBrush();
-                gradient.GradientStops.Add(new GradientStop(InkColor("#A44A30"), 0));
-                gradient.GradientStops.Add(new GradientStop(InkColor("#C46B47"), .48));
-                gradient.GradientStops.Add(new GradientStop(InkColor("#8B563C"), 1));
-                drawing.Children.Add(new Path { Data = Geometry.Parse("M2,20 C8,19 8,5 12.5,5 S17,19 23,20"), StrokeThickness = 4.3,
-                    Stroke = gradient, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round });
-            }
-            return new Border { Width = 46, Height = 46, CornerRadius = new CornerRadius(13), Background = Ink(codex ? "#463F37" : "#F5E5D9"),
+            var mark = new Path {
+                Data = Geometry.Parse(codex ? "M3,5 L10,12 3,19 M13,19 H22" : "M2,20 C8,19 8,5 12.5,5 S17,19 23,20"),
+                StrokeLineJoin = PenLineJoin.Round, StrokeThickness = codex ? 2.6 : 4.3,
+                StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round
+            };
+            mark.SetResourceReference(Shape.StrokeProperty, codex ? "CodexMark" : "AgMark");
+            drawing.Children.Add(mark);
+            var tile = new Border { Width = 46, Height = 46, CornerRadius = new CornerRadius(13),
                 Child = drawing, Margin = new Thickness(0, 0, 14, 0) };
+            tile.SetResourceReference(Border.BackgroundProperty, codex ? "CodexTile" : "AgTile");
+            return tile;
         }
-
-        private static Color InkColor(string hex) { return (Color)ColorConverter.ConvertFromString(hex); }
 
         private void InitApps()
         {
@@ -63,8 +56,10 @@ namespace CodexMoyu
                 summaries.Add(id, details);
                 block.Children.Add(text);
                 box.Children.Add(block);
-                box.Children.Add(new Path { Data = (Geometry)view.FindResource("Chevron"), Width = 12, Height = 12, Style = Style("Glyph"),
-                    HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Stroke = Ink("#888075") });
+                Path arrow = new Path { Data = (Geometry)view.FindResource("Chevron"), Width = 12, Height = 12, Style = Style("Glyph"),
+                    HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+                arrow.SetResourceReference(Shape.StrokeProperty, "Inactive");
+                box.Children.Add(arrow);
                 open.Content = box;
                 summary.Children.Add(open);
 
@@ -98,7 +93,8 @@ namespace CodexMoyu
                 Button probe = new Button { Content = "仅诊断", Margin = new Thickness(0, 0, 10, 0), ToolTip = "登记事件，只记录活动，不打开网站" };
                 probes[id] = probe;
                 probe.Click += delegate { Connect(key, "probe"); };
-                Button remove = new Button { Content = "解除接入", Foreground = Ink("#A13C30"), Style = Style("Quiet") };
+                Button remove = new Button { Content = "解除接入", Style = Style("Quiet") };
+                remove.SetResourceReference(Control.ForegroundProperty, "Alert");
                 disconnects[id] = remove;
                 remove.Click += delegate {
                     ShowDialog("解除 " + name + " 接入？", "将先暂停当前休息，并移除本工具为 " + name + " 登记的事件。其他应用的接入、网站和登录资料会保留。", "解除接入", delegate {
@@ -137,9 +133,10 @@ namespace CodexMoyu
                 string suffix = app.recorded ? "  ·  " + app.registered + "/" + app.total + " 事件" : "";
                 summaries[key].Text = text;
                 summaries[key].ToolTip = text + suffix;
-                summaries[key].Foreground = Ink(app.complete && app.mode == "live" ? "#994B2D" : app.recorded ? "#944328" : "#71695E");
+                string tone = app.complete && app.mode == "live" ? "Success" : app.recorded ? "Accent" : "Secondary";
+                summaries[key].SetResourceReference(TextBlock.ForegroundProperty, tone);
                 registrations[key].Text = text + suffix;
-                registrations[key].Foreground = summaries[key].Foreground;
+                registrations[key].SetResourceReference(TextBlock.ForegroundProperty, tone);
                 connects[key].Content = !app.recorded ? "接入应用" : !app.complete ? "修复接入" : app.mode == "probe" ? "启用联动" : "重新接入";
                 connects[key].IsEnabled = !app.disabled && app.issue != "unreadable";
                 probes[key].IsEnabled = connects[key].IsEnabled;
@@ -190,11 +187,15 @@ namespace CodexMoyu
                     ? time.ToLocalTime().ToString(time.LocalDateTime.Date == DateTime.Today ? "HH:mm:ss" : "MM-dd HH:mm") : "—";
                 DockPanel row = new DockPanel { Height = 51 };
                 row.Children.Add(new TextBlock { Text = label, Style = Style("Muted"), Width = 104 });
-                row.Children.Add(new Ellipse { Width = 8, Height = 8, Margin = new Thickness(0, 0, 16, 0),
-                    Fill = Ink((entry.kind ?? "").EndsWith("error") ? "#A13C30" : entry.kind == "break_start" ? "#C16643" : "#C8C1B4") });
+                var dot = new Ellipse { Width = 8, Height = 8, Margin = new Thickness(0, 0, 16, 0) };
+                dot.SetResourceReference(Shape.FillProperty, (entry.kind ?? "").EndsWith("error") ? "Alert" :
+                    entry.kind == "break_start" ? "Dot" : "FieldLine");
+                row.Children.Add(dot);
                 row.Children.Add(new TextBlock { Text = String.IsNullOrEmpty(entry.provider) ? "本机" : AppName(entry.provider), Style = Style("Muted"), Width = 118 });
                 row.Children.Add(new TextBlock { Text = ActivityText(entry), FontSize = 14 });
-                list.Children.Add(new Border { Child = row, BorderBrush = Ink("#EAE6DF"), BorderThickness = new Thickness(0, 0, 0, 1) });
+                var divider = new Border { Child = row, BorderThickness = new Thickness(0, 0, 0, 1) };
+                divider.SetResourceReference(Border.BorderBrushProperty, "Line");
+                list.Children.Add(divider);
             }
         }
     }

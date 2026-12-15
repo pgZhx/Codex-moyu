@@ -11,7 +11,7 @@ import { ROOT } from '../src/config.mjs';
 
 const runtimeFiles = [
   'package.json', 'src/registration.mjs', 'src/files.mjs', 'src/companion.mjs', 'src/macos.mjs',
-  'scripts/PanelRuntime.cs', 'scripts/PanelApps.cs', 'scripts/PanelSettings.cs', 'scripts/PanelMotion.cs',
+  'scripts/PanelRuntime.cs', 'scripts/PanelApps.cs', 'scripts/PanelSettings.cs', 'scripts/PanelMotion.cs', 'scripts/PanelPalette.cs',
   'scripts/ControlPanel.xaml', 'scripts/PanelTheme.xaml', 'scripts/PanelArt.xaml',
   'install-antigravity.cmd', 'uninstall-antigravity.cmd',
   'install.cmd', 'uninstall.cmd', 'check.cmd', 'review-hooks.cmd', 'scripts/portable.cmd', 'scripts/WindowHelper.cs',
