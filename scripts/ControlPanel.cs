@@ -358,7 +358,7 @@ namespace CodexMoyu
         {
             bool visible = state != null && page == "Home" && !dialog && view.IsVisible &&
                 view.IsActive && view.WindowState != WindowState.Minimized;
-            Motion.Update(visible, state != null && Animate);
+            Motion.Update(visible, state != null && Animate && view.IsVisible && view.WindowState != WindowState.Minimized);
             if (!Animate || !ClearGlass || !view.IsVisible) RestGlass();
         }
 

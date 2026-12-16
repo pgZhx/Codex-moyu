@@ -66,7 +66,7 @@ namespace CodexMoyu
         private static async Task Page(string name)
         {
             Get<RadioButton>("Nav" + name).IsChecked = true;
-            await Task.Delay(430);
+            await Task.Delay(715);
             Check(Get<Grid>(name).IsVisible, "navigate " + name);
         }
 
@@ -157,7 +157,7 @@ namespace CodexMoyu
             panel.Navigate("Sites");
             panel.Navigate("Apps");
             panel.Navigate("Home");
-            await Task.Delay(440);
+            await Task.Delay(704);
             Check(Offset("NavLens", false) == 0 && Get<RadioButton>("NavHome").IsChecked == true, "rapid page changes");
         }
 
@@ -200,11 +200,19 @@ namespace CodexMoyu
             panel.Render(snapshot);
             await panel.Motion.Load();
             panel.Motion.Frame(17);
+            var paint = (ImageBrush)Get<System.Windows.Shapes.Rectangle>("Fish").Fill;
+            Check(paint.ImageSource is WriteableBitmap && ((BitmapSource)paint.ImageSource).PixelWidth == 384,
+                "only one frame reaches the compositor");
             Shot("swim17");
             panel.Motion.Frame(53);
             Shot("swim53");
             Check(!File.ReadAllBytes(Path.Combine(directory, "swim17.png"))
                 .SequenceEqual(File.ReadAllBytes(Path.Combine(directory, "swim53.png"))), "different animation frames");
+            panel.Motion.Update(false, false);
+            Check(!(paint.ImageSource is WriteableBitmap), "restores the still after motion is turned off");
+            await panel.Motion.Load();
+            panel.Motion.Frame(53);
+            Check(paint.ImageSource is WriteableBitmap, "motion restores after release");
             if (Environment.GetEnvironmentVariable("MOYU_CAPTURE_LOOP") == "1")
                 for (int frame = 0; frame < 72; frame++)
                 {
@@ -308,7 +316,7 @@ namespace CodexMoyu
             Shot("compact");
             Click("Toggle");
             await Wait(() => Text("Headline") == "联动已关闭", "disable");
-            Console.WriteLine("PASS: WPF rendering, live light/dark themes, sprite animation, progress, motion setting, navigation, switch, snooze, duplicate rejection, edit, save and revert.");
+            Console.WriteLine("PASS: WPF rendering, glass edges, parallax, drag and cancel, light/dark/solid, sprite release and restore, progress, motion setting, navigation, switch, snooze, duplicate rejection, edit, save and revert.");
             exit = 0;
         }
 

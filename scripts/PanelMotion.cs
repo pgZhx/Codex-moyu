@@ -10,7 +10,8 @@ using Rectangle = System.Windows.Shapes.Rectangle;
 
 namespace CodexMoyu
 {
-    // One immutable sheet, one brush. No per-frame image decode or disk reads.
+    // The full indexed atlas stays on the CPU. Upload only the current
+    // 384 x 288 frame to the compositor and reuse that surface for the loop.
     internal sealed class PanelMotion : IDisposable
     {
         private const int Columns = 9, Rows = 8, Frames = Columns * Rows;
@@ -21,8 +22,9 @@ namespace CodexMoyu
         private readonly Stopwatch clock = new Stopwatch();
         private readonly ImageBrush brush = new ImageBrush { Stretch = Stretch.Fill, ViewboxUnits = BrushMappingMode.Absolute };
         private BitmapSource sheet, still;
+        private WriteableBitmap frameBuffer;
         private int last = -1;
-        private bool loading, failed, disposed, running, requested;
+        private bool loading, failed, disposed, running, requested, release;
 
         internal PanelMotion(Window window)
         {
@@ -75,14 +77,16 @@ namespace CodexMoyu
         internal async Task Load()
         {
             if (disposed || failed || sheet != null || loading) return;
+            release = false;
             loading = true;
             try
             {
                 BitmapSource next = await Task.Run(() => Decode(Path.Combine(directory, "swim.png")));
-                if (disposed) return;
+                if (disposed || release) return;
                 if (next.PixelWidth != still.PixelWidth * Columns || next.PixelHeight != still.PixelHeight * Rows)
                     throw new InvalidDataException("小鱼动画与静帧尺寸不匹配。");
-                sheet = next;
+                sheet = new FormatConvertedBitmap(next, PixelFormats.Pbgra32, null, 0);
+                sheet.Freeze();
             }
             catch (Exception) { failed = true; }
             finally { loading = false; }
@@ -90,14 +94,16 @@ namespace CodexMoyu
 
         internal async void Update(bool visible, bool enabled)
         {
-            requested = visible && enabled && !disposed;
+            release = !enabled || disposed;
+            requested = visible && !release;
             if (!requested)
             {
                 Stop();
-                if (!enabled && still != null)
+                if (release && still != null && (last != -1 || sheet != null))
                 {
                     Poster();
                     sheet = null;
+                    frameBuffer = null;
                 }
                 return;
             }
@@ -106,23 +112,46 @@ namespace CodexMoyu
             if (!requested || disposed || sheet == null || running) return;
             clock.Start();
             running = true;
-            Draw(null, null);
             CompositionTarget.Rendering += Draw;
+            Draw(null, null);
         }
 
         private void Draw(object sender, EventArgs args)
         {
             int frame = (int)(clock.ElapsedMilliseconds * 24 / 1000 % Frames);
-            if (last != frame) Frame(frame);
+            if (last == frame) return;
+            try { Frame(frame); }
+            catch (Exception)
+            {
+                Stop();
+                Poster();
+                sheet = null;
+                frameBuffer = null;
+                failed = true;
+            }
         }
 
         internal void Frame(int frame)
         {
             if (sheet == null) throw new InvalidOperationException("小鱼动画未载入。");
+            if (frame < 0 || frame >= Frames) throw new ArgumentOutOfRangeException("frame");
+            int w = sheet.PixelWidth / Columns, h = sheet.PixelHeight / Rows;
+            if (frameBuffer == null)
+                frameBuffer = new WriteableBitmap(w, h, 96, 96, PixelFormats.Pbgra32, null);
+            if (!frameBuffer.TryLock(new Duration(TimeSpan.Zero))) return;
+            try
+            {
+                sheet.CopyPixels(new Int32Rect((frame % Columns) * w, (frame / Columns) * h, w, h),
+                    frameBuffer.BackBuffer, frameBuffer.BackBufferStride * h, frameBuffer.BackBufferStride);
+                frameBuffer.AddDirtyRect(new Int32Rect(0, 0, w, h));
+            }
+            finally { frameBuffer.Unlock(); }
+            if (brush.ImageSource != frameBuffer)
+            {
+                brush.Viewbox = new Rect(0, 0, w, h);
+                brush.ImageSource = frameBuffer;
+            }
             last = frame;
-            if (brush.ImageSource != sheet) brush.ImageSource = sheet;
-            double w = sheet.Width / Columns, h = sheet.Height / Rows;
-            brush.Viewbox = new Rect((frame % Columns) * w, (frame / Columns) * h, w, h);
             double lift = Math.Sin(frame * Math.PI * 2 / Frames);
             shadow.ScaleX = 1 - lift * .046;
             shadow.ScaleY = 1 - lift * .11;
@@ -149,6 +178,7 @@ namespace CodexMoyu
             surface.Fill = null;
             brush.ImageSource = null;
             still = sheet = null;
+            frameBuffer = null;
         }
     }
 }

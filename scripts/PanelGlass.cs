@@ -21,6 +21,8 @@ namespace CodexMoyu
         private RadialGradientBrush highlight;
         private TranslateTransform drift, bloom, tide, drops;
         private bool following;
+        private DependencyObject pendingSource;
+        private Point pendingPoint;
 
         internal bool Animate
         {
@@ -141,6 +143,11 @@ namespace CodexMoyu
 
         private void ClearEdges()
         {
+            if (pendingSource != null)
+            {
+                CompositionTarget.Rendering -= IlluminateFrame;
+                pendingSource = null;
+            }
             if (controlLight != null) controlLight.Detach();
             if (paneLight != null) paneLight.Detach();
             controlLight = paneLight = null;
@@ -288,9 +295,25 @@ namespace CodexMoyu
         {
             if (grip != null && e.LeftButton == MouseButtonState.Pressed) Scrub(e);
             if (!Animate || !ClearGlass || !view.IsActive) return;
-            LightAt(e.OriginalSource as DependencyObject, e.GetPosition(Get<Grid>("Studio")));
-            ButtonBase host = Host(e.OriginalSource);
-            Track(host, e.GetPosition(Get<Grid>("Studio")), host == null ? new Point() : e.GetPosition(host));
+            // Coalesce high-polling-rate mice into one optical update per
+            // compositor frame; drag input itself remains synchronous.
+            DependencyObject source = e.OriginalSource as DependencyObject;
+            if (source == null) return;
+            if (pendingSource == null) CompositionTarget.Rendering += IlluminateFrame;
+            pendingSource = source;
+            pendingPoint = e.GetPosition(Get<Grid>("Studio"));
+        }
+
+        private void IlluminateFrame(object sender, EventArgs args)
+        {
+            CompositionTarget.Rendering -= IlluminateFrame;
+            DependencyObject source = pendingSource;
+            pendingSource = null;
+            if (source == null || closed || !view.IsActive || !view.IsVisible) return;
+            ButtonBase host = Host(source);
+            if (host != null && (!host.IsVisible || Window.GetWindow(host) != view)) return;
+            LightAt(source, pendingPoint);
+            Track(host, pendingPoint, host == null ? new Point() : Get<Grid>("Studio").TranslatePoint(pendingPoint, host));
         }
 
         internal void Track(ButtonBase host, Point point, Point local)
