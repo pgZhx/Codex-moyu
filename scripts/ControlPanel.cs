@@ -42,7 +42,7 @@ namespace CodexMoyu
             view = window;
             bridge = client;
             Motion = new PanelMotion(window);
-            Label("Version", "v" + (Environment.GetEnvironmentVariable("CODEX_MOYU_VERSION") ?? "0.4.0"));
+            Label("Version", "v" + (Environment.GetEnvironmentVariable("CODEX_MOYU_VERSION") ?? "0.5.0"));
             foreach (string name in Pages)
             {
                 string key = name;
@@ -65,7 +65,7 @@ namespace CodexMoyu
             Button("Secondary").Click += delegate { Secondary(); };
             Button("Cancel").Click += delegate { Dismiss(); };
             Button("Confirm").Click += delegate { if (confirm != null) confirm(); };
-            view.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(AnimateSwitch), true);
+            InitGlass();
             InitSettings();
             InitApps();
             view.PreviewKeyDown += OnKey;
@@ -165,14 +165,14 @@ namespace CodexMoyu
         internal void Navigate(string key)
         {
             if (busy || dialog || closed || page == key) return;
+            string before = page;
             page = key;
             RadioButton tab = Get<RadioButton>("Nav" + key);
             tab.IsChecked = true;
             Label("PageTitle", tab.Content.ToString());
             foreach (string name in Pages) Visible(name, name == key);
             Visible("EditBar", key == "Options" || key == "Sites");
-            if (SystemParameters.ClientAreaAnimation && (state == null || state.motionEnabled))
-                Get<Grid>(key).BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(.55, 1, TimeSpan.FromMilliseconds(135)) { FillBehavior = FillBehavior.Stop });
+            ChangePage(before, key, tab);
             if ((key == "Sites" || key == "Options") && !dirty && !busy) LoadSettings();
             if (key == "History") Refresh(true);
             ResetMessage();
@@ -279,7 +279,7 @@ namespace CodexMoyu
             Button("Save").IsEnabled = can && dirty && !loading;
             Button("Revert").IsEnabled = !busy && !loading;
             Visible("Working", busy);
-            bool animate = busy && SystemParameters.ClientAreaAnimation && (state == null || state.motionEnabled);
+            bool animate = busy && Animate;
             Get<ProgressBar>("Working").IsIndeterminate = animate;
             Get<ProgressBar>("Working").Value = animate ? 0 : 100;
             if (tray == null) return;
@@ -341,6 +341,7 @@ namespace CodexMoyu
             Button("Pause").Content = next.phase == "waiting" ? "结束等待" : "收起本轮";
             Button("Pause").ToolTip = next.phase == "waiting" ? "解除当前会话的联动，不影响原任务  Ctrl+P" : "暂停媒体，收起专用窗口  Ctrl+P";
             bool active = next.enabled && next.installed && !Snoozed && next.mode == "live";
+            Get<Grid>("TideLayer").Opacity = active ? .95 : .63;
             Get<Border>("Hero").SetResourceReference(Border.BackgroundProperty, Snoozed ? "HeroFocus" : active ? "HeroActive" : "HeroOff");
             Get<System.Windows.Shapes.Ellipse>("StateDot").SetResourceReference(System.Windows.Shapes.Shape.FillProperty, active ? "Dot" : "Inactive");
             RenderClock();
@@ -350,26 +351,12 @@ namespace CodexMoyu
             RenderMotion();
         }
 
-        private void AnimateSwitch(object sender, RoutedEventArgs args)
-        {
-            CheckBox toggle = args.OriginalSource as CheckBox;
-            if (toggle == null || state == null || !state.motionEnabled ||
-                !SystemParameters.ClientAreaAnimation || toggle.Template == null) return;
-            FrameworkElement thumb = toggle.Template.FindName("Thumb", toggle) as FrameworkElement;
-            if (thumb == null) return;
-            TranslateTransform slide = new TranslateTransform();
-            thumb.RenderTransform = slide;
-            slide.BeginAnimation(TranslateTransform.XProperty,
-                new DoubleAnimation(toggle.IsChecked == true ? -18 : 18, 0, TimeSpan.FromMilliseconds(155)) {
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop
-                });
-        }
-
         private void RenderMotion()
         {
             bool visible = state != null && page == "Home" && !dialog && view.IsVisible &&
                 view.IsActive && view.WindowState != WindowState.Minimized;
-            Motion.Update(visible, state != null && state.motionEnabled && SystemParameters.ClientAreaAnimation);
+            Motion.Update(visible, state != null && Animate);
+            if ((!Animate || !ClearGlass || !view.IsVisible) && following) RestGlass();
         }
 
         private void RenderProgress(Reply s, long now)
@@ -380,7 +367,7 @@ namespace CodexMoyu
             bool delay = s.stage == "delay" && countdown > 0;
             bool limited = s.stage == "playing" && duration > 0 && s.playingSince > 0;
             Border track = Get<Border>("ProgressTrack");
-            bool animate = track.IsVisible && s.motionEnabled && SystemParameters.ClientAreaAnimation;
+            bool animate = track.IsVisible && Animate;
             Visible("ProgressTrack", delay || limited);
             if (!delay && !limited) return;
             double value = delay ? 1 - (s.openAt - now) / countdown : (s.limitAt - now) / duration;
@@ -448,7 +435,7 @@ namespace CodexMoyu
             Visible("SiteFields", fields);
             Button("Confirm").Content = ok;
             Get<Grid>("MainLayout").IsEnabled = false;
-            Visible("Overlay", true);
+            ShowSheet();
             if (fields) Get<TextBox>("SiteUrl").Focus();
             else Button("Cancel").Focus();
         }
@@ -458,7 +445,7 @@ namespace CodexMoyu
             dialog = false;
             RenderMotion();
             confirm = null;
-            Visible("Overlay", false);
+            HideSheet();
             Get<Grid>("MainLayout").IsEnabled = true;
             if (previousFocus != null) Keyboard.Focus(previousFocus);
             previousFocus = null;
@@ -553,6 +540,7 @@ namespace CodexMoyu
         {
             closed = true;
             Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+            RestGlass();
             Motion.Dispose();
             poll.Stop();
             tick.Stop();

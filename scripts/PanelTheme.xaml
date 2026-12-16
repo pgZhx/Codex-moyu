@@ -12,38 +12,81 @@
     <Setter Property="FontWeight" Value="SemiBold"/>
     <Setter Property="FontSize" Value="17"/>
   </Style>
+  <!-- The shadow sits on an empty piece of glass, never on a text layer. -->
+  <RadialGradientBrush x:Key="Diffuser">
+    <GradientStop Color="#FFFFFFFF" Offset="0"/>
+    <GradientStop Color="#65FFFFFF" Offset=".55"/>
+    <GradientStop Color="#00FFFFFF" Offset="1"/>
+  </RadialGradientBrush>
+  <DropShadowEffect x:Key="Float" ShadowDepth="4" BlurRadius="17" Opacity=".13" Color="#542607" Direction="270" RenderingBias="Performance"/>
+  <DropShadowEffect x:Key="Lift" ShadowDepth="2" BlurRadius="7" Opacity=".17" Color="#492810" Direction="270" RenderingBias="Performance"/>
+  <LinearGradientBrush x:Key="Gleam" StartPoint=".5,0" EndPoint=".5,1">
+    <GradientStop Offset="0" Color="#66FFFFFF"/>
+    <GradientStop Offset=".12" Color="#11FFFFFF"/>
+    <GradientStop Offset=".5" Color="#00FFFFFF"/>
+    <GradientStop Offset=".91" Color="#00FFEEDF"/>
+    <GradientStop Offset="1" Color="#3DFFF7EE"/>
+  </LinearGradientBrush>
   <Style x:Key="Card" TargetType="Border">
-    <Setter Property="Background" Value="{DynamicResource Paper}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+    <Setter Property="Background" Value="{DynamicResource Frost}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Rim}"/>
     <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="CornerRadius" Value="14"/>
+    <Setter Property="CornerRadius" Value="22"/>
+  </Style>
+  <Style x:Key="Liquid" TargetType="Grid">
+    <Setter Property="Height" Value="46"/>
+    <Setter Property="VerticalAlignment" Value="Top"/>
+    <Setter Property="RenderTransformOrigin" Value=".5,.5"/>
+    <Setter Property="IsHitTestVisible" Value="False"/>
+    <Setter Property="SnapsToDevicePixels" Value="False"/>
+  </Style>
+  <Style x:Key="LensBody" TargetType="Border" BasedOn="{StaticResource Card}">
+    <Setter Property="CornerRadius" Value="32"/>
+    <Setter Property="Background" Value="{DynamicResource ButtonGlass}"/>
+    <Setter Property="Effect" Value="{StaticResource Lift}"/>
   </Style>
   <Style x:Key="Action" TargetType="Button">
     <Setter Property="MinHeight" Value="36"/>
     <Setter Property="Padding" Value="16,6"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
     <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-    <Setter Property="Background" Value="{DynamicResource Paper}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+    <Setter Property="Background" Value="{DynamicResource ButtonGlass}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Rim}"/>
     <Setter Property="BorderThickness" Value="1"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
-          <Grid>
-            <Border Background="{TemplateBinding Background}" CornerRadius="10"
-                    BorderThickness="{TemplateBinding BorderThickness}" BorderBrush="{TemplateBinding BorderBrush}"/>
-            <Border Name="Over" Background="{DynamicResource Shade}" CornerRadius="10" Opacity="0"/>
-            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                              VerticalAlignment="Center" Margin="{TemplateBinding Padding}" RecognizesAccessKey="True"/>
-            <Border Name="Ring" CornerRadius="10" BorderThickness="2" BorderBrush="{DynamicResource FocusRing}" Visibility="Collapsed"/>
+          <Grid Background="Transparent">
+            <Grid Name="Lens" RenderTransformOrigin=".5,.5">
+              <Border Name="Base" Background="{TemplateBinding Background}" CornerRadius="23" Effect="{StaticResource Lift}"
+                      BorderThickness="{TemplateBinding BorderThickness}" BorderBrush="{TemplateBinding BorderBrush}"/>
+              <Border Name="Gloss" Background="{StaticResource Gleam}" Margin="1" CornerRadius="22" Opacity=".5"/>
+              <Border Name="Over" Background="{DynamicResource Shade}" CornerRadius="23" Opacity="0"/>
+              <Border Name="Spot" CornerRadius="23" Opacity="0" IsHitTestVisible="False"/>
+              <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalAlignment="Center" Margin="{TemplateBinding Padding}" RecognizesAccessKey="True"/>
+              <Border Name="Ring" CornerRadius="24" Margin="1" BorderThickness="2" BorderBrush="{DynamicResource FocusRing}" Visibility="Collapsed"/>
+            </Grid>
           </Grid>
           <ControlTemplate.Triggers>
-            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Over" Property="Opacity" Value="0.07"/></Trigger>
-            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Over" Property="Opacity" Value="0.16"/></Trigger>
+            <Trigger Property="Tag" Value="Quiet">
+              <Setter TargetName="Gloss" Property="Visibility" Value="Collapsed"/>
+              <Setter TargetName="Base" Property="Effect" Value="{x:Null}"/>
+              <Setter TargetName="Over" Property="CornerRadius" Value="16"/>
+              <Setter TargetName="Spot" Property="CornerRadius" Value="16"/>
+            </Trigger>
+            <Trigger Property="Tag" Value="Tile">
+              <Setter TargetName="Base" Property="Effect" Value="{StaticResource Float}"/>
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Over" Property="Opacity" Value=".065"/>
+              <Setter TargetName="Spot" Property="Opacity" Value="1"/>
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Over" Property="Opacity" Value=".15"/></Trigger>
             <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="Visibility" Value="Visible"/></Trigger>
-            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".45"/><Setter Property="Cursor" Value="Arrow"/></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".49"/><Setter Property="Cursor" Value="Arrow"/></Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
       </Setter.Value>
@@ -51,11 +94,13 @@
   </Style>
   <Style TargetType="Button" BasedOn="{StaticResource Action}"/>
   <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource Action}">
+    <Setter Property="Tag" Value="Primary"/>
     <Setter Property="Foreground" Value="{DynamicResource OnClay}"/>
-    <Setter Property="Background" Value="{DynamicResource Clay}"/>
-    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Background" Value="{DynamicResource ClayGlass}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource ClayEdge}"/>
   </Style>
   <Style x:Key="Quiet" TargetType="Button" BasedOn="{StaticResource Action}">
+    <Setter Property="Tag" Value="Quiet"/>
     <Setter Property="BorderThickness" Value="0"/>
     <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
     <Setter Property="Padding" Value="10,4"/>
@@ -68,6 +113,8 @@
     <Setter Property="Padding" Value="4"/>
     <Setter Property="Foreground" Value="{DynamicResource Secondary}"/>
   </Style>
+  <!-- Navigation and segmented controls share a travelling lens underneath
+       the labels. Keeping the hit target still avoids a hover feedback loop. -->
   <Style x:Key="Nav" TargetType="RadioButton">
     <Setter Property="Height" Value="46"/>
     <Setter Property="FontSize" Value="15"/>
@@ -79,24 +126,32 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="RadioButton">
-          <Border Name="NavBg" Background="{TemplateBinding Background}" BorderThickness="2" BorderBrush="Transparent" CornerRadius="11">
-            <Grid Margin="14,0,12,0">
-              <Path Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Left"
-                    Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
-                    Stroke="{TemplateBinding Foreground}" StrokeThickness="1.65" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-              <ContentPresenter Margin="36,0,0,0" VerticalAlignment="Center"/>
-              <Ellipse Name="Indicator" Width="6" Height="6" Fill="{DynamicResource Dot}" HorizontalAlignment="Right" Visibility="Hidden"/>
-            </Grid>
-          </Border>
+          <Grid Background="Transparent">
+            <Border Name="Lens" Background="{TemplateBinding Background}" BorderThickness="2" BorderBrush="Transparent" CornerRadius="24" RenderTransformOrigin=".5,.5">
+              <Grid>
+                <Border Name="Spot" CornerRadius="22" Margin="-1" Opacity="0" IsHitTestVisible="False"/>
+                <Grid Margin="14,0,14,0">
+                  <Path Width="19" Height="19" Stretch="Uniform" HorizontalAlignment="Left"
+                        Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
+                        Stroke="{TemplateBinding Foreground}" StrokeThickness="1.65" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                  <ContentPresenter Margin="34,0,0,0" VerticalAlignment="Center"/>
+                  <Ellipse Name="Indicator" Width="6" Height="6" Fill="{DynamicResource Dot}" HorizontalAlignment="Right" Visibility="Hidden"/>
+                </Grid>
+              </Grid>
+            </Border>
+          </Grid>
           <ControlTemplate.Triggers>
-            <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource Hover}"/></Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter Property="Background" Value="{DynamicResource SoftGlint}"/>
+              <Setter TargetName="Spot" Property="Opacity" Value="1"/>
+            </Trigger>
             <Trigger Property="IsChecked" Value="True">
-              <Setter Property="Background" Value="{DynamicResource Selection}"/>
+              <Setter Property="Background" Value="Transparent"/>
               <Setter Property="Foreground" Value="{DynamicResource SelectedInk}"/>
               <Setter Property="FontWeight" Value="SemiBold"/>
               <Setter TargetName="Indicator" Property="Visibility" Value="Visible"/>
             </Trigger>
-            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="NavBg" Property="BorderBrush" Value="{DynamicResource Dot}"/></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Lens" Property="BorderBrush" Value="{DynamicResource Dot}"/></Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
       </Setter.Value>
@@ -104,7 +159,7 @@
   </Style>
   <Style x:Key="Pill" TargetType="RadioButton">
     <Setter Property="Height" Value="34"/>
-    <Setter Property="MinWidth" Value="90"/>
+    <Setter Property="Width" Value="90"/>
     <Setter Property="FontSize" Value="13"/>
     <Setter Property="Foreground" Value="{DynamicResource Secondary}"/>
     <Setter Property="Cursor" Value="Hand"/>
@@ -112,18 +167,24 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="RadioButton">
-          <Border Name="Base" Background="Transparent" BorderThickness="1" BorderBrush="Transparent" CornerRadius="8">
-            <ContentPresenter Margin="10,0" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-          </Border>
+          <Grid Background="Transparent">
+            <Border Name="Lens" Background="Transparent" BorderThickness="1" BorderBrush="Transparent" CornerRadius="20" RenderTransformOrigin=".5,.5">
+              <Grid>
+                <Border Name="Spot" CornerRadius="16" Opacity="0" IsHitTestVisible="False"/>
+                <ContentPresenter Margin="8,0" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Grid>
+            </Border>
+          </Grid>
           <ControlTemplate.Triggers>
-            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Base" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Lens" Property="Background" Value="{DynamicResource SoftGlint}"/>
+              <Setter TargetName="Spot" Property="Opacity" Value="1"/>
+            </Trigger>
             <Trigger Property="IsChecked" Value="True">
               <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
               <Setter Property="FontWeight" Value="SemiBold"/>
-              <Setter TargetName="Base" Property="Background" Value="{DynamicResource Paper}"/>
-              <Setter TargetName="Base" Property="BorderBrush" Value="{DynamicResource Hairline}"/>
             </Trigger>
-            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Base" Property="BorderBrush" Value="{DynamicResource FocusRing}"/></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Lens" Property="BorderBrush" Value="{DynamicResource FocusRing}"/></Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
       </Setter.Value>
@@ -136,13 +197,20 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="CheckBox">
-          <Border x:Name="Ring" BorderThickness="2" BorderBrush="Transparent" CornerRadius="17" Padding="2">
-            <Border x:Name="Track" Width="42" Height="24" Background="{DynamicResource Track}" CornerRadius="12">
-              <Ellipse x:Name="Thumb" Margin="3" Width="18" Fill="{DynamicResource Thumb}" HorizontalAlignment="Left"/>
-            </Border>
+          <Border x:Name="Ring" BorderThickness="2" BorderBrush="Transparent" Background="Transparent" CornerRadius="20" Padding="2">
+            <Grid Name="Lens" Width="46" Height="26" RenderTransformOrigin=".5,.5">
+              <Border Name="Track" Background="{DynamicResource Track}" CornerRadius="14"/>
+              <Border Background="{StaticResource Gleam}" CornerRadius="14" Opacity=".6"/>
+              <Border Name="Spot" CornerRadius="14" Opacity="0" IsHitTestVisible="False"/>
+              <Border Name="Thumb" Width="20" Height="20" Margin="3,0" CornerRadius="10"
+                      RenderTransformOrigin=".5,.5" HorizontalAlignment="Left" Background="{DynamicResource Thumb}"
+                      BorderThickness="1" BorderBrush="{DynamicResource Rim}" Effect="{StaticResource Lift}">
+                <Border Background="{StaticResource Gleam}" CornerRadius="9"/>
+              </Border>
+            </Grid>
           </Border>
           <ControlTemplate.Triggers>
-            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Hairline}"/></Trigger>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Spot" Property="Opacity" Value="1"/></Trigger>
             <Trigger Property="IsChecked" Value="True">
               <Setter TargetName="Track" Property="Background" Value="{DynamicResource Clay}"/>
               <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
@@ -165,7 +233,7 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="TextBox">
-          <Border x:Name="Input" CornerRadius="8" BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}"
+          <Border x:Name="Input" CornerRadius="13" BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}"
                   Background="{TemplateBinding Background}">
             <ScrollViewer x:Name="PART_ContentHost" Margin="1" VerticalAlignment="Center"/>
           </Border>

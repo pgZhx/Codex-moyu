@@ -39,7 +39,9 @@ async function markup() {
     css += `@font-face{font-family:'${family}';font-weight:${weight};font-display:swap;` +
       `src:url(data:font/ttf;base64,${bytes}) format('truetype')}\n`;
   }
-  css += `:root{--poster:url(data:image/png;base64,${await encode('art/fish.png')})}`;
+  for (const [file, name] of [['fish.png','poster'], ['tide.png','day'], ['tide-night.png','night']]) {
+    css += `:root{--${name}:url(data:image/png;base64,${await encode('art/' + file)})}`;
+  }
   const template = await readFile(path.join(ROOT, 'scripts/MacPanel.html'), 'utf8');
   return template.replace('/*BUNDLED_FONTS*/', css).replace('/*SWIM_PNG*/', await encode('art/swim.png'));
 }
@@ -232,7 +234,7 @@ async function exercise(page, setup, register, dir) {
   await page.setViewportSize({ width: 710, height: 480 });
   for (const key of ['home', 'sites', 'prefs', 'apps']) {
     await click('nav:' + key);
-    await capture('compact-' + key);
+    await capture('compact-' + key, key === 'home');
     if (key === 'home') assert.equal(await page.locator('#fish.live').count(), 0);
   }
 }

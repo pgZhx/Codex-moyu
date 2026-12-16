@@ -1,10 +1,56 @@
-<Grid Width="265" Height="214" HorizontalAlignment="Right" VerticalAlignment="Center"
-      IsHitTestVisible="False" Margin="0,0,10,0">
-  <Ellipse Width="181" Height="27" VerticalAlignment="Bottom" Margin="0,0,9,18" Name="FishShadow" Fill="{DynamicResource Ground}">
-    <Ellipse.RenderTransform>
-      <ScaleTransform CenterX="90" CenterY="13.5"/>
-    </Ellipse.RenderTransform>
-  </Ellipse>
-  <Rectangle Name="Fish" Width="244" Height="183" Margin="0,0,0,10"
-             RenderOptions.BitmapScalingMode="HighQuality"/>
+<Grid IsHitTestVisible="False" SnapsToDevicePixels="False">
+  <Grid.Clip><RectangleGeometry Rect="0,0,660,226" RadiusX="29" RadiusY="29"/></Grid.Clip>
+  <Grid Name="TideLayer" Width="464" Height="242" HorizontalAlignment="Right" Margin="0,-8,-8,-8"
+        Background="{DynamicResource Tide}" RenderOptions.BitmapScalingMode="HighQuality">
+    <Grid.OpacityMask>
+      <LinearGradientBrush StartPoint="0,.45" EndPoint="1,.5">
+        <GradientStop Color="#00FFFFFF" Offset="0"/>
+        <GradientStop Color="#24FFFFFF" Offset=".2"/>
+        <GradientStop Color="#FFFFFFFF" Offset=".46"/>
+      </LinearGradientBrush>
+    </Grid.OpacityMask>
+    <Grid.RenderTransform><TranslateTransform/></Grid.RenderTransform>
+  </Grid>
+  <Canvas Opacity="{DynamicResource GlassOpacity}" Name="Drops">
+    <Canvas.Resources>
+      <DrawingImage x:Key="Crystal">
+        <DrawingImage.Drawing>
+          <DrawingGroup>
+            <GeometryDrawing Geometry="M0,25 A25,25 0 1 0 50,25 A25,25 0 1 0 0,25">
+              <GeometryDrawing.Brush>
+                <RadialGradientBrush GradientOrigin=".42,.43" RadiusX=".53" RadiusY=".53">
+                  <GradientStop Color="#00FFEDE0" Offset=".16"/>
+                  <GradientStop Color="#18D7824C" Offset=".59"/>
+                  <GradientStop Color="#79AB5125" Offset=".82"/>
+                  <GradientStop Color="#EDFFF6EC" Offset=".96"/>
+                  <GradientStop Color="#66FFDCBE" Offset="1"/>
+                </RadialGradientBrush>
+              </GeometryDrawing.Brush>
+            </GeometryDrawing>
+            <GeometryDrawing Brush="#F8FFFFFF" Geometry="M8,19 Q11,5 26,6 Q18,8 13,16 Q9,22 8,19"/>
+            <GeometryDrawing Brush="#DEFFFFF2" Geometry="M41,29 Q40,44 24,43 Q34,39 37,31 Q40,26 41,29"/>
+            <GeometryDrawing Brush="#FFFFFFFF" Geometry="M30,8 A2,2 0 1 0 34,8 A2,2 0 1 0 30,8"/>
+          </DrawingGroup>
+        </DrawingImage.Drawing>
+      </DrawingImage>
+      <Style TargetType="Image">
+        <Setter Property="Source" Value="{StaticResource Crystal}"/>
+        <Setter Property="RenderTransformOrigin" Value=".5,.5"/>
+      </Style>
+    </Canvas.Resources>
+    <Image Width="29" Height="29" Canvas.Left="369" Canvas.Top="71"/>
+    <Image Width="13" Height="13" Canvas.Left="400" Canvas.Top="50"/>
+    <Image Width="7" Height="7" Canvas.Left="379" Canvas.Top="37"/>
+    <Image Width="16" Height="16" Canvas.Left="608" Canvas.Top="144"/>
+  </Canvas>
+  <Grid Width="265" Height="214" HorizontalAlignment="Right" VerticalAlignment="Center"
+        IsHitTestVisible="False" Margin="0,0,10,0">
+    <Ellipse Width="181" Height="27" VerticalAlignment="Bottom" Margin="0,0,9,18" Name="FishShadow" Fill="{DynamicResource Ground}">
+      <Ellipse.RenderTransform>
+        <ScaleTransform CenterX="90" CenterY="13.5"/>
+      </Ellipse.RenderTransform>
+    </Ellipse>
+    <Rectangle Name="Fish" Width="244" Height="183" Margin="0,0,0,10"
+               RenderOptions.BitmapScalingMode="HighQuality"/>
+  </Grid>
 </Grid>

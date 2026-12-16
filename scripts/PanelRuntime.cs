@@ -35,7 +35,6 @@ namespace CodexMoyu
             string markup = Resource("ControlPanel.xaml").Replace("<!--THEME-->", Resource("PanelTheme.xaml"))
                 .Replace("<!--ART-->", Resource("PanelArt.xaml"));
             Window window = (Window)XamlReader.Parse(markup);
-            PanelPalette.FollowSystem(window);
             string root = Path.GetDirectoryName(Path.GetDirectoryName(script));
             Uri directory = new Uri(Path.GetFullPath(root) + Path.DirectorySeparatorChar, UriKind.Absolute);
             // Load private faces from this copy only. No registry or permanent font installation.
@@ -44,6 +43,7 @@ namespace CodexMoyu
                 + "Georgia, Noto Serif SC, Source Han Serif SC, SimSun";
             window.FontFamily = new System.Windows.Media.FontFamily(directory, faces);
             window.Resources["ArtPath"] = Path.Combine(root, "art");
+            PanelPalette.FollowSystem(window);
             window.Icon = (System.Windows.Media.ImageSource)window.FindResource("Logo");
             double scale = Math.Min(1, Math.Min((SystemParameters.WorkArea.Width - 12) / 928,
                 (SystemParameters.WorkArea.Height - 12) / 650));

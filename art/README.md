@@ -1,4 +1,4 @@
-# 小鱼动效
+# 小鱼与水面动效
 
 小鱼的造型、材质与运动由项目中的 [Blender 脚本](../scripts/render-fish.py) 生成。头戴耳机、镜片、尾鳍和侧鳍是分开的三维物体。每次循环 3 秒，身体轻微起伏，尾鳍摆动两次。
 
@@ -16,3 +16,13 @@ node /path/to/Codex-moyu/scripts/pack-fish.mjs frames
 ```
 
 支持的 NVIDIA 设备可用 `--device OPTIX`。本次图集在 Colab T4 上用 Cycles 渲染，只需上传渲染脚本，再下载生成的 `fish-000.png` 至 `fish-071.png`，在本机执行最后两步。打包脚本默认更新仓库的 `art` 目录，也可用第二个参数指定输出目录。
+
+## 玻璃水面
+
+[玻璃场景](../scripts/render-glass.py) 用闭合截面的三维曲面模拟两层水波，分别为浅色与深色模式布光。两张 896 × 452 的 PNG 分别是 `tide.png` 和 `tide-night.png`。面板将它们作为独立的景深层，指针移动时水面、背景和气泡的位移幅度不同。小鱼和气泡共用 24 fps 时钟。
+
+```sh
+python /path/to/Codex-moyu/scripts/render-glass.py glass --device CPU --samples 160 --scale 2
+```
+
+确认效果后，把 `glass` 里的两张图复制到本目录。项目中的版本使用 T4 的 OPTIX 渲染。桌面运行时不需要网络、Blender 或独立显卡。

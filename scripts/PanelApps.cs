@@ -41,7 +41,8 @@ namespace CodexMoyu
             foreach (string id in new[] { "codex", "antigravity" })
             {
                 string key = id, name = AppName(id);
-                Button open = new Button { HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(22, 0, 20, 0) };
+                Button open = new Button { Tag = "Tile", HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(22, 0, 20, 0) };
+                open.SetResourceReference(Control.BackgroundProperty, "Frost");
                 Grid.SetColumn(open, id == "codex" ? 0 : 2);
                 open.Click += delegate { Navigate("Apps"); };
                 open.ToolTip = "管理 " + name + " 接入";

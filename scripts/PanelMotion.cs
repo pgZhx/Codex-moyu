@@ -16,6 +16,7 @@ namespace CodexMoyu
         private const int Columns = 9, Rows = 8, Frames = Columns * Rows;
         private readonly Rectangle surface;
         private readonly ScaleTransform shadow;
+        private readonly TranslateTransform[] bubbles;
         private readonly string directory;
         private readonly Stopwatch clock = new Stopwatch();
         private readonly ImageBrush brush = new ImageBrush { Stretch = Stretch.Fill, ViewboxUnits = BrushMappingMode.Absolute };
@@ -28,6 +29,10 @@ namespace CodexMoyu
             surface = (Rectangle)window.FindName("Fish");
             shadow = (ScaleTransform)((Ellipse)window.FindName("FishShadow")).RenderTransform;
             directory = (string)window.FindResource("ArtPath");
+            var drops = (System.Windows.Controls.Canvas)window.FindName("Drops");
+            bubbles = new TranslateTransform[drops.Children.Count];
+            for (int i = 0; i < bubbles.Length; i++)
+                drops.Children[i].RenderTransform = bubbles[i] = new TranslateTransform();
             try
             {
                 still = Decode(Path.Combine(directory, "fish.png"));
@@ -43,7 +48,7 @@ namespace CodexMoyu
             }
         }
 
-        private static BitmapSource Decode(string file)
+        internal static BitmapSource Decode(string file)
         {
             using (Stream stream = File.OpenRead(file))
             {
@@ -62,6 +67,7 @@ namespace CodexMoyu
             brush.ImageSource = still;
             brush.Viewbox = new Rect(0, 0, still.Width, still.Height);
             shadow.ScaleX = shadow.ScaleY = 1;
+            foreach (TranslateTransform drop in bubbles) drop.X = drop.Y = 0;
             last = -1;
             clock.Reset();
         }
@@ -120,6 +126,12 @@ namespace CodexMoyu
             double lift = Math.Sin(frame * Math.PI * 2 / Frames);
             shadow.ScaleX = 1 - lift * .046;
             shadow.ScaleY = 1 - lift * .11;
+            for (int i = 0; i < bubbles.Length; i++)
+            {
+                double a = frame * Math.PI * 2 / Frames + i * 1.17;
+                bubbles[i].X = Math.Cos(a) * (i == 0 ? 2 : 3.5);
+                bubbles[i].Y = Math.Sin(a) * (i == 0 ? 4 : 6);
+            }
         }
 
         private void Stop()

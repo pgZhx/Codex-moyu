@@ -66,7 +66,7 @@ namespace CodexMoyu
         private static async Task Page(string name)
         {
             Get<RadioButton>("Nav" + name).IsChecked = true;
-            await Task.Delay(250);
+            await Task.Delay(430);
             Check(Get<Grid>(name).IsVisible, "navigate " + name);
         }
 
@@ -188,6 +188,7 @@ namespace CodexMoyu
             Get<TextBox>("SiteUrl").Text = "www.douyin.com";
             Click("Confirm");
             Check(Text("DialogError").Contains("已经"), "inline duplicate validation");
+            await Task.Delay(355);
             Shot("duplicate");
             CaptureDark("duplicate");
             Get<TextBox>("SiteUrl").Text = "example.com/demo?item=1&color=red";
@@ -215,6 +216,7 @@ namespace CodexMoyu
             Check((await bridge.Call("settings")).settings.motionEnabled, "motion restored");
             Click("LimitDown"); Click("Revert"); Click("Confirm");
             await Wait(() => Get<TextBox>("LimitMinutes").Text == "10", "revert");
+            await Task.Delay(355);
             Shot("options");
             CaptureDark("options");
             await Page("Apps");

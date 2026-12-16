@@ -37,9 +37,13 @@ namespace CodexMoyu
             WireNumber("DelaySeconds", "Delay", 300);
             WireNumber("LimitMinutes", "Limit", 180);
             foreach (string name in new[] { "ModeAll", "ModeRotate", "ModeRandom", "FocusSmart", "FocusAlways", "FocusNever" })
-                Get<RadioButton>(name).Checked += delegate { Changed(); Hints(); };
+                Get<RadioButton>(name).Checked += delegate(object sender, RoutedEventArgs e) {
+                    MoveSegment((RadioButton)sender);
+                    Changed();
+                    Hints();
+                };
             Get<CheckBox>("Resume").Click += delegate { Changed(); };
-            Get<CheckBox>("Motion").Click += delegate { Changed(); };
+            Get<CheckBox>("Motion").Click += delegate { Changed(); RenderMotion(); };
             SetButtons();
         }
 
@@ -292,11 +296,18 @@ namespace CodexMoyu
                 AutomationProperties.SetName(toggle, "启用 " + item.name);
                 toggle.Click += delegate { item.enabled = toggle.IsChecked == true; SiteCountChanged(); Changed(); };
                 actions.Children.Add(toggle);
-                StackPanel text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, ToolTip = item.url, Cursor = Cursors.Hand };
+                StackPanel text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
                 text.Children.Add(new TextBlock { Text = item.name, FontSize = 15, FontWeight = FontWeights.SemiBold });
                 text.Children.Add(new TextBlock { Text = item.url, Style = Style("Muted"), Margin = new Thickness(0, 3, 0, 0) });
-                text.MouseLeftButtonUp += delegate { EditSite(index); };
-                row.Children.Add(text);
+                Button open = new Button {
+                    Content = text, ToolTip = item.url, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                    Style = Style("Quiet"), Padding = new Thickness(6, 0, 6, 0), Margin = new Thickness(-6, 0, 0, 0),
+                    FontWeight = FontWeights.Medium
+                };
+                open.SetResourceReference(Control.ForegroundProperty, "Ink");
+                AutomationProperties.SetName(open, "编辑 " + item.name);
+                open.Click += delegate { EditSite(index); };
+                row.Children.Add(open);
                 list.Children.Add(card);
             }
         }

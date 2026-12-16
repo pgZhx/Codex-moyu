@@ -31,7 +31,7 @@ async function main() {
   console.log('✓  Swift、AppKit 和 WebKit 本机助手可用');
   await checkLocalPort();
   console.log('✓  仅在本机访问的临时端口已验证并关闭');
-  for (const name of ['fonts/MoyuSerif-Regular.ttf', 'fonts/MoyuSerif-Bold.ttf', 'bin/panel.mjs', 'art/fish.png', 'art/swim.png']) {
+  for (const name of ['fonts/MoyuSerif-Regular.ttf', 'fonts/MoyuSerif-Bold.ttf', 'bin/panel.mjs', 'art/fish.png', 'art/swim.png', 'art/tide.png', 'art/tide-night.png']) {
     await access(path.join(ROOT, name));
   }
   const template = await readFile(path.join(ROOT, 'scripts/MacPanel.html'), 'utf8');

@@ -5,8 +5,9 @@ import { inflateSync } from 'node:zlib';
 
 const file = name => readFile(new URL('../' + name, import.meta.url));
 
-test('offline poster and sprite sheet contain all scanlines and an alpha channel', async () => {
+test('offline glass, poster and sprite sheet contain the declared pixels and scanlines', async () => {
   for (const [asset, width, height, type, channels] of [
+    ['tide.png', 896, 452, 2, 3], ['tide-night.png', 896, 452, 2, 3],
     ['fish.png', 384, 288, 6, 4], ['swim.png', 3456, 2304, 3, 1],
   ]) {
     const image = await file('art/' + asset);

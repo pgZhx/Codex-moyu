@@ -9,28 +9,52 @@
   <Window.Resources><!--THEME--></Window.Resources>
   <Viewbox Stretch="Uniform" StretchDirection="DownOnly">
     <Grid Width="928" Height="650" Background="{DynamicResource Canvas}">
+      <!-- One shared material behind all five pages. Light travels underneath
+           the controls while the content and its hit targets stay in place. -->
+      <Grid Name="Studio" ClipToBounds="True" IsHitTestVisible="False" Opacity="{DynamicResource GlassOpacity}">
+        <Canvas Name="Drift" Margin="-32">
+          <Canvas.RenderTransform><TranslateTransform/></Canvas.RenderTransform>
+          <Ellipse Canvas.Left="-248" Canvas.Top="239" Width="780" Height="752" Fill="{DynamicResource Halo}" OpacityMask="{StaticResource Diffuser}"/>
+          <Ellipse Canvas.Left="380" Canvas.Top="-298" Width="930" Height="855" Fill="{DynamicResource Wash}" OpacityMask="{StaticResource Diffuser}"/>
+          <Path Fill="{DynamicResource Shell}" Stroke="{DynamicResource SoftGlint}" StrokeThickness="2"
+                Data="M-30,402 C150,335 240,723 543,650 S885,428 1090,484 L1110,840 L-10,840 Z"/>
+          <Path Fill="{DynamicResource Wash}" Opacity=".32" Data="M-55,446 C230,493 266,838 735,652 S1060,357 1130,355 V780 H-55 Z"/>
+          <Path Stroke="{DynamicResource SoftGlint}" StrokeThickness="1.4" Fill="{DynamicResource Shell}"
+                Data="M524,-35 C836,42 766,260 1080,231 L1100,-60 Z"/>
+        </Canvas>
+        <Ellipse Name="Bloom" Width="552" Height="454" Fill="{DynamicResource Pointer}" OpacityMask="{StaticResource Diffuser}">
+          <Ellipse.RenderTransform><TranslateTransform/></Ellipse.RenderTransform>
+        </Ellipse>
+      </Grid>
       <Grid Name="MainLayout">
-        <Grid.ColumnDefinitions><ColumnDefinition Width="204"/><ColumnDefinition/></Grid.ColumnDefinitions>
-        <Grid Background="{DynamicResource Side}">
-          <Grid.RowDefinitions><RowDefinition Height="106"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="123"/></Grid.RowDefinitions>
-          <Border Width="1" HorizontalAlignment="Right" Background="{DynamicResource Line}" Grid.RowSpan="4"/>
-          <StackPanel Name="Brand" Orientation="Horizontal" Margin="20,0,0,0" VerticalAlignment="Center" Background="Transparent">
-            <Image Source="{StaticResource Logo}" Width="38" Height="38"/>
-            <TextBlock Text="Codex Moyu" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" Margin="9,0,0,0"/>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="208"/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <Border Margin="13,13,0,13" CornerRadius="29" Effect="{StaticResource Float}" Background="{DynamicResource Sidebar}"
+                BorderBrush="{DynamicResource Rim}" BorderThickness="1" IsHitTestVisible="False"/>
+        <Grid Margin="13,13,0,13">
+          <Grid.RowDefinitions><RowDefinition Height="88"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="112"/></Grid.RowDefinitions>
+          <StackPanel Name="Brand" Orientation="Horizontal" Margin="11,0,0,0" VerticalAlignment="Center" Background="Transparent">
+            <Image Source="{StaticResource Logo}" Width="34" Height="34"/>
+            <TextBlock Text="Codex Moyu" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" Margin="7,0,0,0"/>
           </StackPanel>
-          <StackPanel Grid.Row="1" Margin="14,0" Name="Navigation" KeyboardNavigation.TabNavigation="Local">
-            <RadioButton Name="NavHome" Style="{StaticResource Nav}" GroupName="Pages" Content="联动概览" ToolTip="联动概览  Ctrl+1" IsChecked="True"
-                         Tag="M3,10 L12,3 21,10 V20 Q21,21 20,21 H15 V14 H9 V21 H4 Q3,21 3,20 Z"/>
-            <RadioButton Name="NavSites" Style="{StaticResource Nav}" GroupName="Pages" Content="休息网站" ToolTip="休息网站  Ctrl+2"
-                         Tag="M12,2 A10,10 0 1 0 12,22 A10,10 0 1 0 12,2 M2,12 H22 M12,2 C6,6 6,18 12,22 C18,18 18,6 12,2"/>
-            <RadioButton Name="NavOptions" Style="{StaticResource Nav}" GroupName="Pages" Content="联动偏好" ToolTip="联动偏好  Ctrl+3"
-                         Tag="M2,6 H5 M11,6 H22 M5,6 A3,3 0 1 0 11,6 A3,3 0 1 0 5,6 M2,18 H13 M19,18 H22 M13,18 A3,3 0 1 0 19,18 A3,3 0 1 0 13,18"/>
-            <RadioButton Name="NavApps" Style="{StaticResource Nav}" GroupName="Pages" Content="应用接入" ToolTip="应用接入  Ctrl+4"
-                         Tag="M8,15 L15,8 M8,9 L5,12 C-2,19 6,25 12,19 L15,16 M15,14 L19,10 C25,4 18,-2 12,4 L9,7"/>
-            <RadioButton Name="NavHistory" Style="{StaticResource Nav}" GroupName="Pages" Content="最近活动" ToolTip="最近活动  Ctrl+5"
-                         Tag="M3,11 A9,9 0 1 1 6,19 M3,5 V11 H9 M12,7 V13 L16,15"/>
-          </StackPanel>
-          <StackPanel Grid.Row="3" Margin="24,0">
+          <Grid Grid.Row="1" Margin="10,0">
+            <Grid Name="NavLens" Style="{StaticResource Liquid}" Margin="0,3">
+              <Border Style="{StaticResource LensBody}" Background="{DynamicResource PillGlass}"/>
+              <Border CornerRadius="23" Margin="1" Background="{StaticResource Gleam}" Opacity=".55"/>
+            </Grid>
+            <StackPanel Name="Navigation" KeyboardNavigation.TabNavigation="Local">
+              <RadioButton Name="NavHome" Style="{StaticResource Nav}" GroupName="Pages" Content="联动概览" ToolTip="联动概览  Ctrl+1" IsChecked="True"
+                           Tag="M3,10 L12,3 21,10 V20 Q21,21 20,21 H15 V14 H9 V21 H4 Q3,21 3,20 Z"/>
+              <RadioButton Name="NavSites" Style="{StaticResource Nav}" GroupName="Pages" Content="休息网站" ToolTip="休息网站  Ctrl+2"
+                           Tag="M12,2 A10,10 0 1 0 12,22 A10,10 0 1 0 12,2 M2,12 H22 M12,2 C6,6 6,18 12,22 C18,18 18,6 12,2"/>
+              <RadioButton Name="NavOptions" Style="{StaticResource Nav}" GroupName="Pages" Content="联动偏好" ToolTip="联动偏好  Ctrl+3"
+                           Tag="M2,6 H5 M11,6 H22 M5,6 A3,3 0 1 0 11,6 A3,3 0 1 0 5,6 M2,18 H13 M19,18 H22 M13,18 A3,3 0 1 0 19,18 A3,3 0 1 0 13,18"/>
+              <RadioButton Name="NavApps" Style="{StaticResource Nav}" GroupName="Pages" Content="应用接入" ToolTip="应用接入  Ctrl+4"
+                           Tag="M8,15 L15,8 M8,9 L5,12 C-2,19 6,25 12,19 L15,16 M15,14 L19,10 C25,4 18,-2 12,4 L9,7"/>
+              <RadioButton Name="NavHistory" Style="{StaticResource Nav}" GroupName="Pages" Content="最近活动" ToolTip="最近活动  Ctrl+5"
+                           Tag="M3,11 A9,9 0 1 1 6,19 M3,5 V11 H9 M12,7 V13 L16,15"/>
+            </StackPanel>
+          </Grid>
+          <StackPanel Grid.Row="3" Margin="19,0">
             <Border Background="{DynamicResource SideLine}" Height="1" Margin="0,0,0,20"/>
             <StackPanel Orientation="Horizontal">
               <Ellipse Name="ServiceDot" Width="8" Height="8" Fill="{DynamicResource Inactive}"/>
@@ -42,29 +66,38 @@
             <TextBlock Name="Version" Foreground="{DynamicResource Dim}" FontSize="12" Margin="0,5,0,0"/>
           </StackPanel>
         </Grid>
-        <Grid Grid.Column="1" Margin="32,0">
+        <Grid Grid.Column="1" Margin="28,0,32,0">
           <Grid.RowDefinitions><RowDefinition Height="86"/><RowDefinition/><RowDefinition Height="55"/></Grid.RowDefinitions>
           <Grid Name="TitleBar" Background="Transparent">
             <TextBlock Name="PageTitle" FontSize="25" FontWeight="SemiBold" Text="联动概览"/>
             <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
               <TextBlock Name="DirtyMark" Text="有未保存的更改" Visibility="Collapsed" Margin="0,0,12,0" Foreground="{DynamicResource Accent}" FontSize="13"/>
-              <Button Name="Refresh" Style="{StaticResource Icon}" ToolTip="刷新状态  F5" AutomationProperties.Name="刷新状态">
-                <Path Style="{StaticResource Glyph}" Data="{StaticResource RefreshGlyph}"/>
-              </Button>
-              <Border Width="1" Background="{DynamicResource Line}" Margin="12,7"/>
-              <Button Name="Minimize" Style="{StaticResource Icon}" ToolTip="最小化到系统托盘" AutomationProperties.Name="最小化到托盘">
-                <Path Style="{StaticResource Glyph}" Data="M1,9 H16"/>
-              </Button>
-              <Button Name="Close" Style="{StaticResource Icon}" Margin="5,0,0,0" ToolTip="关闭面板，保留联动设置" AutomationProperties.Name="关闭面板">
-                <Path Style="{StaticResource Glyph}" Width="13" Height="13" Data="M2,2 L15,15 M15,2 L2,15"/>
-              </Button>
+              <Grid>
+                <Border Style="{StaticResource LensBody}" Background="{DynamicResource Frost}"/>
+                <StackPanel Orientation="Horizontal" Margin="5,3">
+                  <Button Name="Refresh" Style="{StaticResource Icon}" ToolTip="刷新状态  F5" AutomationProperties.Name="刷新状态">
+                    <Path Style="{StaticResource Glyph}" Data="{StaticResource RefreshGlyph}"/>
+                  </Button>
+                  <Border Width="1" Background="{DynamicResource Line}" Margin="6,8"/>
+                  <Button Name="Minimize" Style="{StaticResource Icon}" ToolTip="最小化到系统托盘" AutomationProperties.Name="最小化到托盘">
+                    <Path Style="{StaticResource Glyph}" Data="M1,9 H16"/>
+                  </Button>
+                  <Button Name="Close" Style="{StaticResource Icon}" Margin="2,0,0,0" ToolTip="关闭面板，保留联动设置" AutomationProperties.Name="关闭面板">
+                    <Path Style="{StaticResource Glyph}" Width="13" Height="13" Data="M2,2 L15,15 M15,2 L2,15"/>
+                  </Button>
+                </StackPanel>
+              </Grid>
             </StackPanel>
           </Grid>
           <Grid Name="Home" Grid.Row="1">
             <Grid.RowDefinitions><RowDefinition Height="226"/><RowDefinition Height="18"/><RowDefinition Height="108"/><RowDefinition Height="64"/><RowDefinition/></Grid.RowDefinitions>
-            <Border Name="Hero" CornerRadius="16" Background="{DynamicResource HeroActive}">
+            <Border Name="Hero" CornerRadius="29" Background="{DynamicResource HeroActive}" Effect="{StaticResource Float}"/>
+            <Border CornerRadius="29" IsHitTestVisible="False" Background="{DynamicResource SoftGlint}"/>
+            <Border CornerRadius="29">
               <Grid>
                 <!--ART-->
+                <Border CornerRadius="29" BorderBrush="{DynamicResource Rim}" BorderThickness="1" IsHitTestVisible="False"/>
+                <Border CornerRadius="28" BorderBrush="{StaticResource Gleam}" BorderThickness="1.5" Margin="1" IsHitTestVisible="False" Opacity=".52"/>
                 <Border Name="ProgressTrack" Visibility="Collapsed" Height="3" Background="{DynamicResource ProgressBg}" CornerRadius="2"
                         VerticalAlignment="Bottom" Margin="28,0,28,11" IsHitTestVisible="False">
                   <Border Name="ProgressFill" Background="{DynamicResource Clay}" CornerRadius="2">
@@ -87,13 +120,13 @@
                       <TextBlock Name="ToggleText" Text="请稍候"/>
                     </StackPanel>
                   </Button>
-                  <Button Name="Secondary" Height="44" Padding="15,6" Margin="10,0,0,0" BorderThickness="0" IsEnabled="False">
+                  <Button Name="Secondary" Height="44" Padding="15,6" Margin="10,0,0,0" IsEnabled="False">
                     <StackPanel Orientation="Horizontal">
                       <Path Name="SecondaryGlyph" Style="{StaticResource Glyph}" Margin="0,0,8,0"/>
                       <TextBlock Name="SecondaryText" Text="专注 30 分钟"/>
                     </StackPanel>
                   </Button>
-                  <Button Name="Pause" Height="44" Padding="14,6" Margin="10,0,0,0" BorderThickness="0" Visibility="Collapsed"
+                  <Button Name="Pause" Height="44" Padding="14,6" Margin="10,0,0,0" Visibility="Collapsed"
                           Content="收起本轮" ToolTip="暂停媒体，收起专用窗口  Ctrl+P"/>
                 </StackPanel>
               </Grid>
@@ -189,24 +222,36 @@
                   <TextBlock Style="{StaticResource Section}" Text="网站打开方式"/>
                   <TextBlock Name="SiteModeHint" Style="{StaticResource Muted}" Margin="0,6,0,0"/>
                 </StackPanel>
-                <Border Background="{DynamicResource Segment}" CornerRadius="10" Padding="3" VerticalAlignment="Center" HorizontalAlignment="Right">
-                  <StackPanel Orientation="Horizontal">
-                    <RadioButton Name="ModeAll" Style="{StaticResource Pill}" Content="全部打开" GroupName="Mode"/>
-                    <RadioButton Name="ModeRotate" Style="{StaticResource Pill}" Content="依次轮换" GroupName="Mode"/>
-                    <RadioButton Name="ModeRandom" Style="{StaticResource Pill}" Content="随机一个" GroupName="Mode"/>
-                  </StackPanel>
+                <Border Background="{DynamicResource Segment}" CornerRadius="22" Padding="3" VerticalAlignment="Center" HorizontalAlignment="Right">
+                  <Grid>
+                    <Grid Name="ModeLens" Style="{StaticResource Liquid}" Width="90" Height="34" HorizontalAlignment="Left">
+                      <Border Style="{StaticResource LensBody}"/>
+                      <Border Background="{StaticResource Gleam}" CornerRadius="16" Margin="1" Opacity=".5"/>
+                    </Grid>
+                    <StackPanel Orientation="Horizontal">
+                      <RadioButton Name="ModeAll" Style="{StaticResource Pill}" Content="全部打开" GroupName="Mode"/>
+                      <RadioButton Name="ModeRotate" Style="{StaticResource Pill}" Content="依次轮换" GroupName="Mode"/>
+                      <RadioButton Name="ModeRandom" Style="{StaticResource Pill}" Content="随机一个" GroupName="Mode"/>
+                    </StackPanel>
+                  </Grid>
                 </Border>
                 <Border Grid.Row="1" Background="{DynamicResource Line}"/>
                 <StackPanel Grid.Row="2" VerticalAlignment="Center">
                   <TextBlock Style="{StaticResource Section}" Text="任务结束时"/>
                   <TextBlock Name="FocusHint" Style="{StaticResource Muted}" Margin="0,6,0,0"/>
                 </StackPanel>
-                <Border Grid.Row="2" Background="{DynamicResource Segment}" CornerRadius="10" Padding="3" VerticalAlignment="Center" HorizontalAlignment="Right">
-                  <StackPanel Orientation="Horizontal">
-                    <RadioButton Name="FocusSmart" Style="{StaticResource Pill}" Content="智能回焦" GroupName="FocusMode"/>
-                    <RadioButton Name="FocusAlways" Style="{StaticResource Pill}" Content="总是返回" GroupName="FocusMode"/>
-                    <RadioButton Name="FocusNever" Style="{StaticResource Pill}" Content="仅收起" GroupName="FocusMode"/>
-                  </StackPanel>
+                <Border Grid.Row="2" Background="{DynamicResource Segment}" CornerRadius="22" Padding="3" VerticalAlignment="Center" HorizontalAlignment="Right">
+                  <Grid>
+                    <Grid Name="FocusLens" Style="{StaticResource Liquid}" Width="90" Height="34" HorizontalAlignment="Left">
+                      <Border Style="{StaticResource LensBody}"/>
+                      <Border Background="{StaticResource Gleam}" CornerRadius="16" Margin="1" Opacity=".5"/>
+                    </Grid>
+                    <StackPanel Orientation="Horizontal">
+                      <RadioButton Name="FocusSmart" Style="{StaticResource Pill}" Content="智能回焦" GroupName="FocusMode"/>
+                      <RadioButton Name="FocusAlways" Style="{StaticResource Pill}" Content="总是返回" GroupName="FocusMode"/>
+                      <RadioButton Name="FocusNever" Style="{StaticResource Pill}" Content="仅收起" GroupName="FocusMode"/>
+                    </StackPanel>
+                  </Grid>
                 </Border>
                 <Border Grid.Row="3" Background="{DynamicResource Line}"/>
                 <StackPanel Grid.Row="4" VerticalAlignment="Center">
@@ -257,7 +302,7 @@
         </Grid>
       </Grid>
       <Grid Name="Overlay" Background="{DynamicResource Backdrop}" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
-        <Border Style="{StaticResource Card}" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="28,24" Width="490">
+        <Border Name="Sheet" Style="{StaticResource Card}" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="28,24" Width="490" Background="{DynamicResource DialogGlass}" CornerRadius="28" RenderTransformOrigin=".5,.58">
           <StackPanel>
             <TextBlock Name="DialogTitle" FontSize="21" FontWeight="Bold"/>
             <TextBlock Name="DialogBody" TextWrapping="Wrap" LineHeight="23" Style="{StaticResource Muted}" FontSize="14" Margin="0,14,0,0"/>
