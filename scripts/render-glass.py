@@ -31,8 +31,8 @@ def studio(dark):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
-    scene.render.resolution_x = 448 * args.scale
-    scene.render.resolution_y = 226 * args.scale
+    scene.render.resolution_x = 688 * args.scale
+    scene.render.resolution_y = 250 * args.scale
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
@@ -65,9 +65,9 @@ def studio(dark):
     cam = bpy.data.objects.new("Ortho", bpy.data.cameras.new("Ortho"))
     scene.collection.objects.link(cam)
     scene.camera = cam
-    cam.data.type, cam.data.ortho_scale = "ORTHO", 448
+    cam.data.type, cam.data.ortho_scale = "ORTHO", 688
     cam.data.clip_end = 3500
-    cam.location = (224, -1100, 0)
+    cam.location = (115, -1100, 0)
     cam.rotation_euler = (pi / 2, 0, 0)
     return scene
 
@@ -122,7 +122,7 @@ def backdrop(dark):
     card("Soft top", (250, 0, 330), (940, 195), "FFF9EE", 1.7 * power)
     card("Lower bounce", (140, -212, -253), (900, 128), "F09A63", 1.25 * power)
     card("Strip", (400, 128, -282), (850, 19), "FFF3E9", 4 * power)
-    card("Left strip", (-238, 40, 0), (80, 700), "FFFFF9", 3 * power)
+    card("Left strip", (-438, 40, 148), (42, 640), "FFF8F4", 1.65 * power)
     card("Right bounce", (620, 30, 0), (350, 870), "F9AA7F", .95 * power)
     card("Front", (234, -540, 0), (1400, 300), "574136" if dark else "FFE5CF", target=(234, 0, 0))
 
@@ -135,9 +135,9 @@ def wave(name, center, thickness, height, crest, tint, twist):
     glass.inputs["IOR"].default_value = 1.405
     glass.inputs["Roughness"].default_value = .052
     points, faces = [], []
-    rings, steps = 380, 128
+    rings, steps = 480, 128
     for i in range(rings + 1):
-        x = -260 + i * 1000 / rings
+        x = -465 + i * 1230 / rings
         t = twist + x / 77
         size = thickness * (1 + .24 * cos(t))
         lip = crest(x)
@@ -164,10 +164,12 @@ def render(dark):
     scene = studio(dark)
     backdrop(dark)
     wave("Honey", 134, 69, 144,
-         lambda x: 223 - 89 * exp(-((x - 166) / 116)**2) - 207 * exp(-((x - 521) / 180)**2),
+         lambda x: 223 - 100 * exp(-((x + 295) / 169)**2) - 49 * exp(-((x + 51) / 78)**2)
+         - 89 * exp(-((x - 166) / 116)**2) - 207 * exp(-((x - 521) / 180)**2),
          "FFFBF8" if dark else "FFF9F2", 1.2)
     wave("Apricot", -100, 74, 106,
-         lambda x: 252 - 61 * exp(-((x - 136) / 130)**2) - 144 * exp(-((x - 493) / 182)**2),
+         lambda x: 252 - 105 * exp(-((x + 306) / 176)**2) - 43 * exp(-((x + 16) / 91)**2)
+         - 61 * exp(-((x - 136) / 130)**2) - 144 * exp(-((x - 493) / 182)**2),
          "FFFDF7" if dark else "FFF7EE", 4.5)
     name = "tide-night.png" if dark else "tide.png"
     scene.render.filepath = str((args.folder / name).resolve())

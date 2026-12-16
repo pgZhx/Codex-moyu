@@ -137,6 +137,19 @@ namespace CodexMoyu
             await Wait(() => Get<Grid>("Options").IsEnabled && Get<Grid>("Options").IsVisible, "drag to preferences");
             await Task.Delay(425);
             Check(Offset("NavLens", false) == 104, "navigation alignment");
+            var theme = Get<StackPanel>("Appearance");
+            panel.DragLens(theme, new Point(75, 16));
+            panel.EndScrub(new Point(75, 16));
+            Check((bool)window.Resources["DarkTheme"] && (await bridge.Call("appearance")).appearance == "dark", "drag to dark");
+            Get<RadioButton>("Light").IsChecked = true;
+            Check(!(bool)window.Resources["DarkTheme"] && (await bridge.Call("appearance")).appearance == "light", "stay light");
+            Get<RadioButton>("SystemTheme").IsChecked = true;
+            Check((await bridge.Call("appearance")).appearance == "system", "restore automatic theme");
+            Check(!Get<TextBlock>("DirtyMark").IsVisible && !Get<Button>("Save").IsEnabled, "theme is a device preference");
+            PanelPalette.Apply(window, false);
+            System.Windows.Input.Keyboard.ClearFocus();
+            await Task.Delay(390);
+            Check(Offset("AppearanceLens", true) == 100, "theme selection alignment");
             var toggleResume = Get<CheckBox>("Resume");
             var atRight = new Point(38, 14);
             var atLeft = new Point(15, 14);
@@ -164,6 +177,7 @@ namespace CodexMoyu
             panel.HoldSwitch(toggleResume, atLeft);
             panel.EndSwitch(atLeft);
             Check(commits == 2 && toggleResume.IsChecked == true, "switch tap during spring");
+            await Task.Delay(360);
             StackPanel mode = (StackPanel)Get<RadioButton>("ModeAll").Parent;
             panel.DragLens(mode, new Point(178, 16));
             Check(Math.Abs(Offset("ModeLens", true) - 133) < 1, "segment follows pointer");
@@ -190,6 +204,13 @@ namespace CodexMoyu
         private static async Task Run()
         {
             await Wait(() => Get<Button>("Toggle").IsEnabled, "initial status");
+            if (Environment.GetEnvironmentVariable("CODEX_MOYU_APPEARANCE") == "light")
+            {
+                Check(Get<RadioButton>("Light").IsChecked == true && Offset("AppearanceLens", true) == 0,
+                    "saved appearance on first paint");
+                Get<RadioButton>("SystemTheme").IsChecked = true;
+                await Task.Delay(380);
+            }
             Check(Text("Headline") == "联动已关闭", "initial switch");
             PanelPalette.Apply(window, false);
             Shot("off");

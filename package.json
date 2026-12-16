@@ -1,6 +1,6 @@
 {
   "name": "codex-moyu",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "type": "module",
   "description": "Windows and macOS break companion for Codex and Antigravity desktop with an isolated browser profile.",

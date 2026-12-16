@@ -72,6 +72,13 @@ test('one resident stdio bridge preserves UTF-8, reports conflicts and continues
   const old = await call('settings');
   const before = await readFile(f.file);
   assert.equal((await call('status')).siteCount, 1);
+  assert.equal((await call('appearance')).appearance, 'system');
+  assert.deepEqual(await readdir(f.dir), ['config.json']);
+  assert.deepEqual(await call('appearance', { appearance: 'light', enabled: false }), { appearance: 'light' });
+  assert.deepEqual(await readJson(path.join(f.dir, 'panel-appearance.json')), { appearance: 'light' });
+  assert.ok((await call('appearance', { appearance: 'bright' })).error);
+  assert.equal((await call('appearance')).appearance, 'light');
+  assert.deepEqual(await call('settings'), old);
   assert.deepEqual(await readFile(f.file), before);
   assert.ok((await call('connect', { provider: 'unknown' })).error);
   assert.ok((await call('snooze', { minutes: 30 })).error);

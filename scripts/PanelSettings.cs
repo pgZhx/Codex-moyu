@@ -26,6 +26,18 @@ namespace CodexMoyu
             AddPreset("哔哩哔哩", "https://www.bilibili.com/");
             AddPreset("小红书", "https://www.xiaohongshu.com/");
             AddPreset("YouTube", "https://www.youtube.com/");
+            Get<ScrollViewer>("SiteScroll").ScrollChanged += delegate(object sender, ScrollChangedEventArgs e) {
+                // The background stays behind the list. Reproject only the
+                // rows crossing the viewport after their layout offset changes.
+                if (!ClearGlass || e.VerticalChange == 0) return;
+                var viewport = (ScrollViewer)sender;
+                foreach (FrameworkElement row in Get<StackPanel>("SiteList").Children)
+                {
+                    double y = row.TranslatePoint(new Point(), viewport).Y;
+                    if (y >= e.ViewportHeight) break;
+                    if (y + row.ActualHeight > 0) row.InvalidateVisual();
+                }
+            };
             Button("UndoRemove").Click += delegate { UndoRemove(); };
             Button("AddSite").Click += delegate { EditSite(-1); };
             Button("Save").Click += delegate { Save(); };
@@ -275,7 +287,7 @@ namespace CodexMoyu
             {
                 int index = i;
                 Site item = draft.sites[index];
-                Border card = new Border { Style = Style("Card"), Height = 74, Margin = new Thickness(0, 0, 3, 8), Padding = new Thickness(16, 0, 12, 0) };
+                Border card = new GlassBorder { Diffuse = true, Style = Style("Card"), Height = 74, Margin = new Thickness(0, 0, 3, 8), Padding = new Thickness(16, 0, 12, 0) };
                 DockPanel row = new DockPanel();
                 card.Child = row;
                 string letter = StringInfo.GetNextTextElement(item.name).ToUpperInvariant();

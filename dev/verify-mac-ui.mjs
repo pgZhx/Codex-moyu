@@ -39,11 +39,13 @@ async function markup() {
     css += `@font-face{font-family:'${family}';font-weight:${weight};font-display:swap;` +
       `src:url(data:font/ttf;base64,${bytes}) format('truetype')}\n`;
   }
-  for (const [file, name] of [['fish.png','poster'], ['tide.png','day'], ['tide-night.png','night']]) {
+  for (const [file, name] of [['fish.png','poster'], ['tide.png','day'], ['tide-night.png','night'],
+    ['studio.png','silk'], ['studio-night.png','dusk']]) {
     css += `:root{--${name}:url(data:image/png;base64,${await encode('art/' + file)})}`;
   }
   const template = await readFile(path.join(ROOT, 'scripts/MacPanel.html'), 'utf8');
-  return template.replace('/*BUNDLED_FONTS*/', css).replace('/*SWIM_PNG*/', await encode('art/swim.png'));
+  return template.replace('/*BUNDLED_FONTS*/', css).replace('/*SWIM_PNG*/', await encode('art/swim.png'))
+    .replace('/*INITIAL_APPEARANCE*/', preview ? 'system' : 'light');
 }
 
 async function run() {
@@ -83,7 +85,7 @@ async function run() {
     child = spawn(process.execPath, [path.join(setup.root, 'bin', 'panel.mjs'), 'serve'], {
       cwd: setup.root, env: setup.env, stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true,
     });
-    const allowed = new Set(['status', 'settings', 'save', 'enable', 'disable', 'pause', 'snooze', 'activity']);
+    const allowed = new Set(['status', 'appearance', 'settings', 'save', 'enable', 'disable', 'pause', 'snooze', 'activity']);
     const reply = line => page.evaluate(data => window.moyuReceive(data), Buffer.from(line).toString('base64'));
     lines = createInterface({ input: child.stdout });
     // Keep all responses in request order, even if a periodic refresh is in
@@ -180,9 +182,16 @@ async function exerciseGlass(page, click, capture) {
   await settled();
   await aligned('nav', at('nav:home') + '[aria-current=true]');
   await drag('nav '+at('nav:home'), 'nav '+at('nav:prefs'));
-  await page.waitForSelector('.segment');
+  await page.waitForSelector('#page .segment');
   await settled();
   await aligned('nav', at('nav:prefs') + '[aria-current=true]');
+  await drag(at('appearance:system'), at('appearance:dark'));
+  await settled();
+  await aligned('#appearance', at('appearance:dark') + '[aria-pressed=true]');
+  await page.locator(at('appearance:dark')).press('ArrowRight');
+  await settled();
+  await aligned('#appearance', at('appearance:system') + '[aria-pressed=true]');
+  assert.equal(await page.locator('#save').isDisabled(), true);
   const [sx,sy] = await point(at('resume'));
   async function switchDrag(to, cancel=false) {
     await page.mouse.move(sx+10,sy);
@@ -207,15 +216,15 @@ async function exerciseGlass(page, click, capture) {
   const all = at('pick:siteMode:all'), random = at('pick:siteMode:random');
   await drag(all, random, true);
   await settled();
-  await aligned('.segment', all + '[aria-pressed=true]');
+  await aligned('#page .segment', all + '[aria-pressed=true]');
   assert.equal(await page.locator('#save').isDisabled(), true);
   await drag(all, random);
   await settled();
-  await aligned('.segment', random + '[aria-pressed=true]');
+  await aligned('#page .segment', random + '[aria-pressed=true]');
   assert.equal(await page.locator('#save').isEnabled(), true);
   await page.locator(random).press('ArrowLeft');
   await settled();
-  await aligned('.segment', at('pick:siteMode:rotate') + '[aria-pressed=true]');
+  await aligned('#page .segment', at('pick:siteMode:rotate') + '[aria-pressed=true]');
   await click('motion');
   assert.equal(await page.locator('html').evaluate(el => el.classList.contains('no-motion')), true);
   await click('pick:siteMode:all');
@@ -252,6 +261,14 @@ async function exercise(page, setup, register, dir) {
     assert.ok(width <= 1, name + ' 横向溢出');
     if (fit) assert.ok(height <= 1, name + ' 需要额外滚动');
     await page.screenshot({ path: path.join(dir, name + '.png') });
+    if (['clean-sites', 'preferences', 'apps', 'activity', 'dialog'].includes(name)) {
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await page.waitForSelector('html.dark');
+      await page.evaluate(() => Promise.allSettled(document.getAnimations().map(a => a.finished)).then(() => true));
+      await page.screenshot({ path: path.join(dir, name + '-dark.png') });
+      await page.emulateMedia({ colorScheme: 'light' });
+      await page.waitForSelector('html:not(.dark)');
+    }
   }
 
   await text('先接入桌面应用');
@@ -259,6 +276,10 @@ async function exercise(page, setup, register, dir) {
   const loaded = await page.evaluate(() => [...document.fonts].filter(face => face.status === 'loaded').map(face => face.family));
   assert.ok(loaded.filter(name => name.includes('Moyu Serif')).length >= 2);
   if (flags.has('--with-anthropic')) assert.ok(loaded.some(name => name.includes('Moyu Anthropic')));
+  assert.equal(await page.locator('#appearance [aria-pressed="true"]').getAttribute('data-action'), 'appearance:light');
+  await click('appearance:system');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.waitForSelector('html:not(.dark)');
   await capture('first-run', true);
   await click('toggle');
   await text('仅诊断');
@@ -266,10 +287,30 @@ async function exercise(page, setup, register, dir) {
   await register();
   await click('refresh');
   await text('联动已开启');
+  async function checkAppearance(value, dark) {
+    const actual = await page.evaluate(async () => {
+      const saved = await call('appearance');
+      return [saved.appearance, document.documentElement.classList.contains('dark'),
+        document.querySelector('#appearance [aria-pressed="true"]')?.dataset.action];
+    });
+    assert.deepEqual(actual, [value, dark, 'appearance:' + value]);
+  }
+  const originalConfig = await readFile(setup.config, 'utf8');
   await capture('light', true);
+  await click('appearance:light');
   await page.emulateMedia({ colorScheme: 'dark' });
+  await checkAppearance('light', false);
+  await click('appearance:dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await checkAppearance('dark', true);
+  await click('appearance:system');
+  await checkAppearance('system', false);
+  assert.equal(await readFile(setup.config, 'utf8'), originalConfig);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.waitForSelector('html.dark');
   await capture('dark', true);
   await page.emulateMedia({ colorScheme: 'light' });
+  await page.waitForSelector('html:not(.dark)');
 
   assert.equal(await page.locator('#film').getAttribute('src'), null);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -289,6 +330,7 @@ async function exercise(page, setup, register, dir) {
   await text('结束专注');
   await click('snooze');
   await click('nav:sites');
+  await capture('clean-sites');
   await click('remove:1');
   assert.equal(await page.locator('.site').count(), 2);
   await click('undo');

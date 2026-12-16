@@ -114,12 +114,14 @@ export async function macEnvironment(provider) {
   return { ...extra, desktopRunning: snapshot.windows.length > 0, nativeWindowHelper: 'ok', platform: 'darwin' };
 }
 
-export async function openMacPanel() {
+export async function openMacPanel(appearance = 'system') {
   const binary = await macBinary();
   const { version } = await readJson(path.join(ROOT, 'package.json'));
   return new Promise((resolve, reject) => {
     const child = spawn(binary, ['Panel', process.execPath, path.join(ROOT, 'bin', 'panel.mjs'),
-      path.join(ROOT, 'scripts', 'MacPanel.html'), version], { cwd: ROOT, detached: true, stdio: 'ignore' });
+      path.join(ROOT, 'scripts', 'MacPanel.html'), version], {
+      cwd: ROOT, detached: true, stdio: 'ignore', env: { ...process.env, CODEX_MOYU_APPEARANCE: appearance },
+    });
     child.once('error', reject);
     child.once('spawn', () => { child.unref(); resolve({ opened: true, pid: child.pid }); });
   });

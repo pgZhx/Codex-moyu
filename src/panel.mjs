@@ -3,11 +3,12 @@ import { promisify } from 'node:util';
 import { createHash, randomUUID } from 'node:crypto';
 import { access, mkdir, readFile, rename, unlink } from 'node:fs/promises';
 import path from 'node:path';
-import { ROOT, readJson } from './config.mjs';
+import { ROOT, DATA_DIR, readJson } from './config.mjs';
+import { optionalJson, atomicJson } from './files.mjs';
 import { openMacPanel } from './macos.mjs';
 
 const execute = promisify(execFile);
-const sources = ['ControlPanel.cs', 'PanelRuntime.cs', 'PanelSettings.cs', 'PanelApps.cs', 'PanelMotion.cs', 'PanelPalette.cs', 'PanelGlass.cs'];
+const sources = ['ControlPanel.cs', 'PanelRuntime.cs', 'PanelSettings.cs', 'PanelApps.cs', 'PanelMotion.cs', 'PanelPalette.cs', 'PanelGlass.cs', 'PanelOptics.cs'];
 const resources = ['ControlPanel.xaml', 'PanelTheme.xaml', 'PanelArt.xaml'];
 const script = name => path.join(ROOT, 'scripts', name);
 const framework = path.join(process.env.WINDIR || 'C:\\Windows', 'Microsoft.NET', 'Framework64', 'v4.0.30319');
@@ -44,14 +45,33 @@ export async function buildPanel() {
   }
 }
 
+// This preference is local to the panel. It never commits an unfinished
+// configuration form or changes a provider registration.
+export async function panelAppearance(data) {
+  const file = path.join(DATA_DIR, 'panel-appearance.json');
+  const allowed = ['system', 'light', 'dark'];
+  if (data == null) {
+    const saved = await optionalJson(file);
+    return { appearance: allowed.includes(saved?.appearance) ? saved.appearance : 'system' };
+  }
+  if (!allowed.includes(data.appearance)) throw new Error('请选择浅色、深色或自动。');
+  const value = { appearance: data.appearance };
+  await atomicJson(file, value);
+  return value;
+}
+
 export async function openPanel() {
-  if (process.platform === 'darwin') return openMacPanel();
+  // Pick the right material before the first paint, including the native title bar.
+  const { appearance } = await panelAppearance().catch(() => ({ appearance: 'system' }));
+  if (process.platform === 'darwin') return openMacPanel(appearance);
   const binary = await buildPanel();
   const { version } = await readJson(path.join(ROOT, 'package.json'));
   return new Promise((resolve, reject) => {
     const child = spawn(binary, [], {
       cwd: ROOT, detached: true, stdio: 'ignore',
-      env: { ...process.env, CODEX_MOYU_PANEL_NODE: process.execPath, CODEX_MOYU_PANEL_BRIDGE: path.join(ROOT, 'bin', 'panel.mjs'), CODEX_MOYU_VERSION: version },
+      env: { ...process.env, CODEX_MOYU_PANEL_NODE: process.execPath,
+        CODEX_MOYU_PANEL_BRIDGE: path.join(ROOT, 'bin', 'panel.mjs'),
+        CODEX_MOYU_VERSION: version, CODEX_MOYU_APPEARANCE: appearance },
     });
     child.once('error', reject);
     child.once('spawn', () => { child.unref(); resolve({ opened: true, pid: child.pid }); });

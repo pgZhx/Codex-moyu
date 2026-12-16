@@ -16,7 +16,7 @@ namespace CodexMoyu
         // The content and hit targets never move in response to hovering.
         // Only small highlights, the backdrop and the selected lens travel.
         private readonly Stopwatch lightClock = new Stopwatch();
-        private Point aim, light;
+        private Point aim, light, lastLocal;
         private ButtonBase hovering, pressed;
         private RadialGradientBrush highlight;
         private TranslateTransform drift, bloom, tide, drops;
@@ -79,17 +79,17 @@ namespace CodexMoyu
                 layer = AdornerLayer.GetAdornerLayer(target);
                 sample = new VisualBrush(scene) {
                     AutoLayoutContent = false, ViewboxUnits = BrushMappingMode.Absolute,
-                    Stretch = Stretch.Fill, Opacity = large ? .27 : .17
+                    Stretch = Stretch.Fill, Opacity = large ? .46 : .35
                 };
                 specular = new RadialGradientBrush {
                     MappingMode = BrushMappingMode.Absolute,
-                    RadiusX = large ? 166 : 65, RadiusY = large ? 136 : 46
+                    RadiusX = large ? 211 : 87, RadiusY = large ? 157 : 59
                 };
-                specular.GradientStops.Add(new GradientStop(Color.FromArgb(dark ? (byte)194 : (byte)250, 255, 251, 225), 0));
+                specular.GradientStops.Add(new GradientStop(Color.FromArgb(dark ? (byte)226 : (byte)255, 255, 255, 254), 0));
                 specular.GradientStops.Add(new GradientStop(Color.FromArgb(dark ? (byte)123 : (byte)175, 255, 224, 188), .31));
                 specular.GradientStops.Add(new GradientStop(Color.FromArgb(0, 252, 182, 129), 1));
-                inside = new Pen(sample, large ? 3.4 : 2.1);
-                edge = new Pen(specular, large ? 1.6 : 1.4);
+                inside = new Pen(sample, large ? 5.1 : 3.3);
+                edge = new Pen(specular, large ? 1.95 : 1.65);
                 if (layer != null) layer.Add(this);
                 Ease(this, UIElement.OpacityProperty, .12, 1, 135);
             }
@@ -325,12 +325,91 @@ namespace CodexMoyu
             grab = e.GetPosition(grip);
         }
 
+        private void Pulse(ButtonBase button)
+        {
+            var layer = Part(button, "Pulse") as Border;
+            if (layer == null || !Animate || !ClearGlass) return;
+            double w = layer.ActualWidth, h = layer.ActualHeight;
+            if (Math.Min(w, h) < 2) return;
+            Point origin = button == hovering ? lastLocal : new Point(w / 2, h / 2);
+            bool primary = Object.Equals(button.Tag, "Primary");
+            bool dark = Object.Equals(view.Resources["DarkTheme"], true);
+            var glow = new RadialGradientBrush {
+                Center = origin, GradientOrigin = origin, MappingMode = BrushMappingMode.Absolute,
+                RadiusX = w * 1.32, RadiusY = Math.Max(60, h * 1.9)
+            };
+            Color clear = Color.FromArgb(0, 255, 190, 133);
+            Color white = Color.FromArgb((byte)(primary ? 74 : dark ? 54 : 199), 255, 254, 245);
+            glow.GradientStops.Add(new GradientStop(white, 0));
+            glow.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(primary || dark ? 46 : 132), 255, 198, 151), .42));
+            glow.GradientStops.Add(new GradientStop(clear, 1));
+            layer.Background = glow;
+            layer.Opacity = .73;
+            Ease(glow, RadialGradientBrush.RadiusXProperty, 11, glow.RadiusX, 335);
+            Ease(glow, RadialGradientBrush.RadiusYProperty, 11, glow.RadiusY, 305);
+            Ease(layer, UIElement.OpacityProperty, 1, .73, 365);
+        }
+
+        private void FloatLens(Grid lens, bool held)
+        {
+            var body = (Border)lens.Children[0];
+            var lightBand = (Border)lens.Children[1];
+            double current = body.Opacity, sheen = lightBand.Opacity;
+            double next = held && Animate && ClearGlass ? .62 : 1;
+            lightBand.BorderThickness = new Thickness(next < 1 ? 1.25 : 0);
+            lightBand.BorderBrush = next < 1 ? (Brush)view.Resources["Bevel"] : null;
+            lightBand.Margin = new Thickness(next < 1 ? 0 : 1);
+            double shine = next < 1 ? 1 : .24;
+            body.Opacity = next;
+            lightBand.Opacity = shine;
+            if (!Animate) return;
+            Ease(body, UIElement.OpacityProperty, current, next, held ? 138 : 235);
+            Ease(lightBand, UIElement.OpacityProperty, sheen, shine, held ? 148 : 308);
+        }
+
+        // Keep the labels in their original hit boxes. Magnification peaks at
+        // the center of the moving lens and falls away at either edge.
+        private void PreviewSelection(StackPanel track, double index, bool release)
+        {
+            if (!Animate && !release) return;
+            for (int i = 0; i < track.Children.Count; i++)
+            {
+                var tab = (RadioButton)track.Children[i];
+                var item = Part(tab, "Lens");
+                if (item == null) continue;
+                var scale = item.RenderTransform as ScaleTransform;
+                double near = Math.Max(0, 1 - Math.Abs(i - index));
+                if (release)
+                {
+                    tab.ClearValue(Control.ForegroundProperty);
+                    if (scale == null || scale.IsFrozen) continue;
+                    double x = scale.ScaleX, y = scale.ScaleY;
+                    scale.ScaleX = scale.ScaleY = 1;
+                    if (Animate)
+                    {
+                        Ease(scale, ScaleTransform.ScaleXProperty, x, 1, 190);
+                        Ease(scale, ScaleTransform.ScaleYProperty, y, 1, 190);
+                    }
+                    continue;
+                }
+                if (scale == null || scale.IsFrozen || scale.HasAnimatedProperties)
+                    item.RenderTransform = scale = new ScaleTransform();
+                double lift = (verticalGrip ? .047 : .105) * near * near;
+                scale.ScaleX = 1 + lift;
+                scale.ScaleY = 1 + lift;
+                string shade = near >= .50 ? "SelectedInk" : verticalGrip ? "Navigation" : "Secondary";
+                if (!Object.ReferenceEquals(tab.Foreground, view.Resources[shade]))
+                    tab.SetResourceReference(Control.ForegroundProperty, shade);
+            }
+        }
+
         private Grid Runner
         {
             get
             {
                 string id = ((RadioButton)grip.Children[0]).GroupName;
-                return Get<Grid>(verticalGrip ? "NavLens" : id == "Mode" ? "ModeLens" : "FocusLens");
+                return Get<Grid>(verticalGrip ? "NavLens" : id == "Mode" ? "ModeLens" :
+                    id == "Appearance" ? "AppearanceLens" : "FocusLens");
             }
         }
 
@@ -354,15 +433,17 @@ namespace CodexMoyu
                 verticalGrip = grip.Name == "Navigation";
                 Press(null);
                 stretching = new TransformGroup();
-                stretching.Children.Add(Animate ? new ScaleTransform(verticalGrip ? .96 : 1.10, verticalGrip ? 1.17 : .94) : new ScaleTransform());
+                stretching.Children.Add(Animate ? new ScaleTransform(verticalGrip ? .99 : 1.10, verticalGrip ? 1.24 : 1.23) : new ScaleTransform());
                 stretching.Children.Add(new TranslateTransform());
                 Runner.RenderTransform = stretching;
+                FloatLens(Runner, true);
             }
             double length = verticalGrip ? grip.ActualHeight : grip.ActualWidth;
             double step = length / grip.Children.Count;
             double offset = (verticalGrip ? p.Y : p.X) - step / 2;
             offset = Math.Max(0, Math.Min(length - step, offset));
             var translate = (TranslateTransform)stretching.Children[1];
+            PreviewSelection(grip, offset / step, false);
             if (verticalGrip) translate.Y = offset;
             else translate.X = offset;
         }
@@ -388,6 +469,8 @@ namespace CodexMoyu
             if (stretching == null) { grip = null; return; }
             StackPanel tabs = grip;
             Grid lens = Runner;
+            PreviewSelection(tabs, 0, true);
+            FloatLens(lens, false);
             grip = null;
             stretching = null;
             if (tabs.IsMouseCaptured) tabs.ReleaseMouseCapture();
@@ -466,6 +549,7 @@ namespace CodexMoyu
                     CompositionTarget.Rendering += Chase;
                 }
             }
+            lastLocal = local;
             if (host != hovering)
             {
                 hovering = host;
@@ -476,8 +560,8 @@ namespace CodexMoyu
                     // Clip the bright part to the top third of the button. The
                     // moving reflection cannot wash out its label or icon.
                     double radius = Math.Min(105, Math.Max(24, host.ActualWidth * .54));
-                    byte alpha = Object.Equals(host.Tag, "Primary") ? (byte)52 :
-                        Object.Equals(view.Resources["DarkTheme"], true) ? (byte)36 : (byte)175;
+                    byte alpha = Object.Equals(host.Tag, "Primary") ? (byte)71 :
+                        Object.Equals(view.Resources["DarkTheme"], true) ? (byte)51 : (byte)210;
                     highlight = new RadialGradientBrush(Color.FromArgb(alpha, 255, 252, 243),
                         Color.FromArgb(0, 255, 245, 227)) {
                         MappingMode = BrushMappingMode.Absolute, RadiusX = radius, RadiusY = Math.Max(16, host.ActualHeight * .64)
@@ -486,7 +570,7 @@ namespace CodexMoyu
                 }
             }
             if (highlight != null)
-                highlight.GradientOrigin = highlight.Center = new Point(local.X, local.Y * .22);
+                highlight.GradientOrigin = highlight.Center = new Point(local.X, local.Y * .27);
         }
 
         private void Chase(object sender, EventArgs args)
@@ -504,14 +588,14 @@ namespace CodexMoyu
 
         private void Refract(double x, double y)
         {
-            drift.X = -12 * x;
-            drift.Y = -9 * y;
+            drift.X = -21 * x;
+            drift.Y = -16 * y;
             bloom.X = 408 * x;
             bloom.Y = 283 * y;
-            tide.X = -5 * x;
-            tide.Y = -4 * y;
-            drops.X = 6 * x;
-            drops.Y = 4 * y;
+            tide.X = -10 * x;
+            tide.Y = -8 * y;
+            drops.X = 9 * x;
+            drops.Y = 6 * y;
         }
 
         private void StopFollowing()
@@ -560,6 +644,14 @@ namespace CodexMoyu
         internal void Press(ButtonBase button)
         {
             if (button == pressed) return;
+            Border pulse = Part(pressed, "Pulse") as Border;
+            if (pulse != null)
+            {
+                double now = pulse.Opacity;
+                pulse.Opacity = 0;
+                if (Animate) Ease(pulse, UIElement.OpacityProperty, now, 0, 376);
+                else pulse.BeginAnimation(UIElement.OpacityProperty, null);
+            }
             FrameworkElement old = Part(pressed, "Lens");
             if (old != null && pressed is CheckBox)
             {
@@ -588,8 +680,9 @@ namespace CodexMoyu
             if (body == null) return;
             pressed = button;
             if (button is CheckBox) { PullThumb((CheckBox)button, 0, true); return; }
+            Pulse(button);
             bool primary = Object.Equals(button.Tag, "Primary");
-            double amount = Math.Min(.085, (primary ? 5.2 : 3.6) / Math.Max(32, button.ActualWidth));
+            double amount = Math.Min(.085, (primary ? 5.8 : 3.9) / Math.Max(32, button.ActualWidth));
             ScaleTransform before = body.RenderTransform as ScaleTransform;
             ScaleTransform squeeze = new ScaleTransform(1 - amount, primary ? .90 : .936);
             body.RenderTransform = squeeze;

@@ -1,4 +1,5 @@
 import { createInterface } from 'node:readline';
+import { panelAppearance } from '../src/panel.mjs';
 import { loadConfig, preferences, PROVIDERS } from '../src/config.mjs';
 import { switchStatus, updateController, setEnabled, snooze, pauseNow, savePreferences } from '../src/switch.mjs';
 import { install, uninstall } from '../src/installer.mjs';
@@ -8,6 +9,7 @@ import { preflight } from '../src/portable.mjs';
 async function execute({ action, data }) {
   switch (action) {
     case 'status': return switchStatus();
+    case 'appearance': return panelAppearance(data);
     case 'update-controller': return updateController();
     case 'enable': case 'disable': return setEnabled(action === 'enable');
     case 'pause': return pauseNow();

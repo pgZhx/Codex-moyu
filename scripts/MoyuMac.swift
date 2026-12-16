@@ -88,6 +88,7 @@ private final class Panel: NSObject, NSApplicationDelegate, NSWindowDelegate, WK
     let node: String
     let script: String
     let html: String
+    let initialAppearance: String
     let version: String
     var window: NSWindow!
     var web: WKWebView!
@@ -119,12 +120,17 @@ private final class Panel: NSObject, NSApplicationDelegate, NSWindowDelegate, WK
             rules += "src:url(data:font/ttf;base64,\(data.base64EncodedString())) format('truetype')}\n"
         }
         let art = fonts.deletingLastPathComponent().appendingPathComponent("art", isDirectory: true)
-        for (file, name) in [("fish.png", "poster"), ("tide.png", "day"), ("tide-night.png", "night")] {
+        for (file, name) in [("fish.png", "poster"), ("tide.png", "day"), ("tide-night.png", "night"),
+                             ("studio.png", "silk"), ("studio-night.png", "dusk")] {
             guard let data = try? Data(contentsOf: art.appendingPathComponent(file)) else { continue }
             rules += ":root{--\(name):url(data:image/png;base64,\(data.base64EncodedString()))}\n"
         }
         let sheet = try? Data(contentsOf: art.appendingPathComponent("swim.png"))
+        let preference = ProcessInfo.processInfo.environment["CODEX_MOYU_APPEARANCE"] ?? "system"
+        let mode = ["light", "dark"].contains(preference) ? preference : "system"
+        initialAppearance = mode
         html = template.replacingOccurrences(of: "/*BUNDLED_FONTS*/", with: rules)
+            .replacingOccurrences(of: "/*INITIAL_APPEARANCE*/", with: mode)
             .replacingOccurrences(of: "/*SWIM_PNG*/", with: sheet?.base64EncodedString() ?? "")
         version = args[5]
         super.init()
@@ -154,6 +160,14 @@ private final class Panel: NSObject, NSApplicationDelegate, NSWindowDelegate, WK
         NSApp.mainMenu = menu
     }
 
+    private func setAppearance(_ mode: String) {
+        switch mode {
+        case "light": window.appearance = NSAppearance(named: .aqua)
+        case "dark": window.appearance = NSAppearance(named: .darkAqua)
+        default: window.appearance = nil
+        }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         menu()
         let configuration = WKWebViewConfiguration()
@@ -170,6 +184,7 @@ private final class Panel: NSObject, NSApplicationDelegate, NSWindowDelegate, WK
         window.contentMinSize = NSSize(width: 710, height: 480)
         window.delegate = self
         window.isReleasedWhenClosed = false
+        setAppearance(initialAppearance)
         window.contentView = web
         window.center()
         process.executableURL = URL(fileURLWithPath: node)
@@ -212,6 +227,8 @@ private final class Panel: NSObject, NSApplicationDelegate, NSWindowDelegate, WK
             busy = state["busy"] as? Bool ?? false
             return
         }
+        if object["action"] as? String == "appearance", let choice = object["data"] as? Object,
+           let mode = choice["appearance"] as? String { setAppearance(mode) }
         guard process.isRunning, object["action"] is String else { deliver(Data()); return }
         do { try input.fileHandleForWriting.write(contentsOf: Data((line + "\n").utf8)) }
         catch { deliver(Data()) }

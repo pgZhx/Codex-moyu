@@ -7,7 +7,8 @@ const file = name => readFile(new URL('../' + name, import.meta.url));
 
 test('offline glass, poster and sprite sheet contain the declared pixels and scanlines', async () => {
   for (const [asset, width, height, type, channels] of [
-    ['tide.png', 896, 452, 2, 3], ['tide-night.png', 896, 452, 2, 3],
+    ['studio.png', 1488, 1071, 2, 3], ['studio-night.png', 1488, 1071, 2, 3],
+    ['tide.png', 1376, 500, 2, 3], ['tide-night.png', 1376, 500, 2, 3],
     ['fish.png', 384, 288, 6, 4], ['swim.png', 3456, 2304, 3, 1],
   ]) {
     const image = await file('art/' + asset);

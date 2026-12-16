@@ -18,8 +18,8 @@
     <GradientStop Color="#65FFFFFF" Offset=".55"/>
     <GradientStop Color="#00FFFFFF" Offset="1"/>
   </RadialGradientBrush>
-  <DropShadowEffect x:Key="Float" ShadowDepth="4" BlurRadius="17" Opacity=".13" Color="#542607" Direction="270" RenderingBias="Performance"/>
-  <DropShadowEffect x:Key="Lift" ShadowDepth="2" BlurRadius="7" Opacity=".17" Color="#492810" Direction="270" RenderingBias="Performance"/>
+  <DropShadowEffect x:Key="Float" ShadowDepth="6" BlurRadius="21" Opacity=".16" Color="#542607" Direction="270" RenderingBias="Performance"/>
+  <DropShadowEffect x:Key="Lift" ShadowDepth="3" BlurRadius="10" Opacity=".21" Color="#492810" Direction="270" RenderingBias="Performance"/>
   <LinearGradientBrush x:Key="Gleam" StartPoint=".5,0" EndPoint=".5,1">
     <GradientStop Offset="0" Color="#66FFFFFF"/>
     <GradientStop Offset=".12" Color="#11FFFFFF"/>
@@ -61,9 +61,9 @@
         <ControlTemplate TargetType="Button">
           <Grid Background="Transparent">
             <Grid Name="Lens" RenderTransformOrigin=".5,.5">
-              <Border Name="Base" Background="{TemplateBinding Background}" CornerRadius="23" Effect="{StaticResource Lift}"
+              <g:GlassBorder Name="Base" Background="{TemplateBinding Background}" CornerRadius="23" Effect="{StaticResource Lift}"
                       BorderThickness="{TemplateBinding BorderThickness}" BorderBrush="{TemplateBinding BorderBrush}"/>
-              <Border Name="Gloss" Background="{StaticResource Gleam}" Margin="1" CornerRadius="22" Opacity=".45"/>
+              <Border Name="Gloss" Background="{StaticResource Gleam}" Margin="1" CornerRadius="22" Opacity=".16"/>
               <Border Name="Over" Background="{DynamicResource Shade}" CornerRadius="23" Opacity="0"/>
               <Border Name="Spot" CornerRadius="23" Opacity="0" IsHitTestVisible="False"/>
               <Border Name="Pulse" CornerRadius="23" Opacity="0" IsHitTestVisible="False"/>

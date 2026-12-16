@@ -1,12 +1,13 @@
 <Grid IsHitTestVisible="False" SnapsToDevicePixels="False">
   <Grid.Clip><RectangleGeometry Rect="0,0,660,226" RadiusX="29" RadiusY="29"/></Grid.Clip>
-  <Grid Name="TideLayer" Width="464" Height="242" HorizontalAlignment="Right" Margin="0,-8,-8,-8"
+  <Grid Name="TideLayer" Width="688" Height="250" HorizontalAlignment="Center" Margin="-14,-12"
         Background="{DynamicResource Tide}" RenderOptions.BitmapScalingMode="HighQuality">
     <Grid.OpacityMask>
-      <LinearGradientBrush StartPoint="0,.45" EndPoint="1,.5">
-        <GradientStop Color="#00FFFFFF" Offset="0"/>
-        <GradientStop Color="#24FFFFFF" Offset=".2"/>
-        <GradientStop Color="#FFFFFFFF" Offset=".46"/>
+      <LinearGradientBrush StartPoint=".1,.15" EndPoint=".57,1">
+        <GradientStop Color="#05FFFFFF" Offset="0"/>
+        <GradientStop Color="#1DFFFFFF" Offset=".27"/>
+        <GradientStop Color="#B7FFFFFF" Offset=".62"/>
+        <GradientStop Color="#FFFFFFFF" Offset=".89"/>
       </LinearGradientBrush>
     </Grid.OpacityMask>
     <Grid.RenderTransform><TranslateTransform/></Grid.RenderTransform>

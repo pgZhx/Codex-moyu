@@ -42,7 +42,7 @@ namespace CodexMoyu
             view = window;
             bridge = client;
             Motion = new PanelMotion(window);
-            Label("Version", "v" + (Environment.GetEnvironmentVariable("CODEX_MOYU_VERSION") ?? "0.5.0"));
+            Label("Version", "v" + (Environment.GetEnvironmentVariable("CODEX_MOYU_VERSION") ?? "0.5.1"));
             foreach (string name in Pages)
             {
                 string key = name;
@@ -66,6 +66,16 @@ namespace CodexMoyu
             Button("Cancel").Click += delegate { Dismiss(); };
             Button("Confirm").Click += delegate { if (confirm != null) confirm(); };
             InitGlass();
+            var appearance = Get<StackPanel>("Appearance");
+            foreach (RadioButton choice in appearance.Children)
+            {
+                if (Object.Equals(choice.Tag, view.Resources["AppearanceMode"]))
+                {
+                    choice.IsChecked = true;
+                    Slide(Get<Grid>("AppearanceLens"), true, appearance.Children.IndexOf(choice) * choice.Width, false, false);
+                }
+                choice.Checked += ChooseAppearance;
+            }
             InitSettings();
             InitApps();
             view.PreviewKeyDown += OnKey;
@@ -88,6 +98,23 @@ namespace CodexMoyu
                 if (messageUntil > 0 && Now >= messageUntil) ResetMessage();
                 if (page == "Home" && state != null) RenderClock();
             };
+        }
+
+        private async void ChooseAppearance(object sender, RoutedEventArgs args)
+        {
+            var tab = (RadioButton)sender;
+            string mode = (string)tab.Tag;
+            view.Resources["AppearanceMode"] = mode;
+            ClearEdges();
+            PanelPalette.FollowSystem(view);
+            Slide(Get<Grid>("AppearanceLens"), true, ((StackPanel)tab.Parent).Children.IndexOf(tab) * tab.Width,
+                Animate, false);
+            try { await bridge.Call("appearance", new { appearance = mode }); }
+            catch (Exception)
+            {
+                if (!closed && (string)view.Resources["AppearanceMode"] == mode)
+                    Feedback("当前外观已切换，但未能记住选择。", true);
+            }
         }
 
         private void OnUserPreferenceChanged(object sender, Microsoft.Win32.UserPreferenceChangedEventArgs args)
@@ -345,7 +372,7 @@ namespace CodexMoyu
             Button("Pause").Content = next.phase == "waiting" ? "结束等待" : "收起本轮";
             Button("Pause").ToolTip = next.phase == "waiting" ? "解除当前会话的联动，不影响原任务  Ctrl+P" : "暂停媒体，收起专用窗口  Ctrl+P";
             bool active = next.enabled && next.installed && !Snoozed && next.mode == "live";
-            Get<Grid>("TideLayer").Opacity = active ? .95 : .63;
+            Get<Grid>("TideLayer").Opacity = active ? .95 : .82;
             Get<Border>("Hero").SetResourceReference(Border.BackgroundProperty, Snoozed ? "HeroFocus" : active ? "HeroActive" : "HeroOff");
             Get<System.Windows.Shapes.Ellipse>("StateDot").SetResourceReference(System.Windows.Shapes.Shape.FillProperty, active ? "Dot" : "Inactive");
             RenderClock();

@@ -33,7 +33,8 @@ namespace CodexMoyu
         internal static Window Load(string script)
         {
             string markup = Resource("ControlPanel.xaml").Replace("<!--THEME-->", Resource("PanelTheme.xaml"))
-                .Replace("<!--ART-->", Resource("PanelArt.xaml"));
+                .Replace("<!--ART-->", Resource("PanelArt.xaml"))
+                .Replace("__PANEL__", Assembly.GetExecutingAssembly().GetName().Name);
             Window window = (Window)XamlReader.Parse(markup);
             string root = Path.GetDirectoryName(Path.GetDirectoryName(script));
             Uri directory = new Uri(Path.GetFullPath(root) + Path.DirectorySeparatorChar, UriKind.Absolute);
@@ -43,6 +44,7 @@ namespace CodexMoyu
                 + "Georgia, Noto Serif SC, Source Han Serif SC, SimSun";
             window.FontFamily = new System.Windows.Media.FontFamily(directory, faces);
             window.Resources["ArtPath"] = Path.Combine(root, "art");
+            window.Resources["AppearanceMode"] = Environment.GetEnvironmentVariable("CODEX_MOYU_APPEARANCE") ?? "system";
             PanelPalette.FollowSystem(window);
             window.Icon = (System.Windows.Media.ImageSource)window.FindResource("Logo");
             double scale = Math.Min(1, Math.Min((SystemParameters.WorkArea.Width - 12) / 928,
@@ -142,6 +144,7 @@ namespace CodexMoyu
         public bool foreign { get; set; }
         public bool running { get; set; }
         public string appVersion { get; set; }
+        public string appearance { get; set; }
         public string controllerVersion { get; set; }
         public string controllerUpdate { get; set; }
         public string phase { get; set; }

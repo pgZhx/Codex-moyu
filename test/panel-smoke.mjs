@@ -26,7 +26,7 @@ console.log(dir);
 try {
   await compilePanel(exe, path.join(ROOT, 'test', 'PanelSmoke.cs'));
   const { stdout } = await run(exe, [process.execPath, path.join(setup.root, 'bin', 'panel.mjs'), dir], {
-    env: setup.env,
+    env: { ...setup.env, CODEX_MOYU_APPEARANCE: 'light' },
     windowsHide: true, timeout: 45000, encoding: 'utf8',
   });
   console.log(stdout);
