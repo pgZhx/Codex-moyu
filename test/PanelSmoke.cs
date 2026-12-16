@@ -92,6 +92,75 @@ namespace CodexMoyu
                 Check(files.Any(f => Path.GetFileName(f).Equals("AnthropicSerif.ttf", StringComparison.OrdinalIgnoreCase)), "bundled Anthropic Serif");
         }
 
+        private static double Offset(string name, bool horizontal)
+        {
+            TransformGroup pose = (TransformGroup)Get<Grid>(name).RenderTransform;
+            TranslateTransform move = (TranslateTransform)pose.Children[1];
+            return horizontal ? move.X : move.Y;
+        }
+
+        private static async Task ExerciseGlass()
+        {
+            var toggle = Get<Button>("Toggle");
+            var lens = (Grid)toggle.Template.FindName("Lens", toggle);
+            var position = new Point(67, 15);
+            var world = toggle.TranslatePoint(position, Get<Grid>("Studio"));
+            if (panel.Animate)
+            {
+                panel.Track(toggle, world, position);
+                panel.LightAt(toggle, world);
+                panel.Press(toggle);
+                await Task.Delay(180);
+                Check(((ScaleTransform)lens.RenderTransform).ScaleY < .95, "press response");
+                Check(((TranslateTransform)Get<Canvas>("Drift").RenderTransform).X > 1, "independent parallax");
+                Check(System.Windows.Documents.AdornerLayer.GetAdornerLayer(lens).GetAdorners(lens) != null, "refractive edge");
+                Shot("press");
+                panel.Press(null);
+                await Task.Delay(340);
+                Check(Math.Abs(((ScaleTransform)lens.RenderTransform).ScaleY - 1) < .001, "release settles");
+                await Wait(() => !panel.Following, "no idle illumination loop");
+            }
+            PanelPalette.Apply(window, false, true);
+            panel.Track(toggle, new Point(40, 40), position);
+            Check(!panel.Following && window.Resources["Frost"] == window.Resources["Paper"], "solid appearance");
+            Shot("solid");
+            PanelPalette.Apply(window, false);
+            panel.Track(null, new Point(464, 325), new Point());
+            var nav = Get<StackPanel>("Navigation");
+            panel.DragLens(nav, new Point(62, 159));
+            Check(Math.Abs(Offset("NavLens", false) - 133) < 1, "draggable navigation");
+            panel.EndScrub(null);
+            await Task.Delay(430);
+            Check(Offset("NavLens", false) == 0 && Get<Grid>("Home").IsVisible, "cancel navigation");
+            panel.DragLens(nav, new Point(70, 134));
+            panel.EndScrub(new Point(70, 134));
+            await Wait(() => Get<Grid>("Options").IsEnabled && Get<Grid>("Options").IsVisible, "drag to preferences");
+            await Task.Delay(425);
+            Check(Offset("NavLens", false) == 104, "navigation alignment");
+            StackPanel mode = (StackPanel)Get<RadioButton>("ModeAll").Parent;
+            panel.DragLens(mode, new Point(178, 16));
+            Check(Math.Abs(Offset("ModeLens", true) - 133) < 1, "segment follows pointer");
+            Shot("stretch");
+            panel.EndScrub(new Point(205, -40));
+            await Task.Delay(380);
+            Check(!Get<Button>("Save").IsEnabled && Offset("ModeLens", true) == 0, "cancel does not change settings");
+            panel.DragLens(mode, new Point(224, 16));
+            panel.EndScrub(new Point(224, 16));
+            Check(Get<RadioButton>("ModeRandom").IsChecked == true, "released on third segment");
+            Get<RadioButton>("ModeRotate").IsChecked = true;
+            await Task.Delay(40);
+            Get<RadioButton>("ModeAll").IsChecked = true;
+            await Task.Delay(380);
+            Check(Math.Abs(Offset("ModeLens", true)) < .1, "reverse during spring");
+            Click("Revert"); Click("Confirm");
+            await Wait(() => !Get<TextBlock>("DirtyMark").IsVisible, "discard demo selections");
+            panel.Navigate("Sites");
+            panel.Navigate("Apps");
+            panel.Navigate("Home");
+            await Task.Delay(440);
+            Check(Offset("NavLens", false) == 0 && Get<RadioButton>("NavHome").IsChecked == true, "rapid page changes");
+        }
+
         private static async Task Run()
         {
             await Wait(() => Get<Button>("Toggle").IsEnabled, "initial status");
@@ -127,6 +196,8 @@ namespace CodexMoyu
             CaptureDark("overview");
             CheckFonts();
             Shot("overview-150", 1.5);
+            await ExerciseGlass();
+            panel.Render(snapshot);
             await panel.Motion.Load();
             panel.Motion.Frame(17);
             Shot("swim17");
@@ -200,6 +271,7 @@ namespace CodexMoyu
             Check(Get<CheckBox>("Motion").IsChecked == true, "motion default");
             Get<CheckBox>("Motion").IsChecked = false;
             Get<CheckBox>("Motion").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Check(!panel.Animate, "motion preview disables animation immediately");
             Click("DelayUp");
             Get<RadioButton>("ModeRotate").IsChecked = true;
             Get<TextBox>("LimitMinutes").Text = "10";

@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
@@ -36,11 +37,10 @@ namespace CodexMoyu
             drops = new TranslateTransform();
             Get<Canvas>("Drops").RenderTransform = drops;
             view.AddHandler(Mouse.PreviewMouseMoveEvent, new MouseEventHandler(FollowPointer), true);
-            view.AddHandler(Mouse.PreviewMouseDownEvent, new MouseButtonEventHandler(delegate(object sender, MouseButtonEventArgs e) {
-                if (e.ChangedButton == MouseButton.Left) Press(Host(e.OriginalSource));
-            }), true);
-            view.AddHandler(Mouse.PreviewMouseUpEvent, new MouseButtonEventHandler(delegate(object sender, MouseButtonEventArgs e) {
-                if (e.ChangedButton == MouseButton.Left) Press(null);
+            view.AddHandler(Mouse.PreviewMouseDownEvent, new MouseButtonEventHandler(Touch), true);
+            view.AddHandler(Mouse.PreviewMouseUpEvent, new MouseButtonEventHandler(Release), true);
+            view.AddHandler(Mouse.LostMouseCaptureEvent, new MouseEventHandler(delegate(object sender, MouseEventArgs e) {
+                if (grip != null && e.OriginalSource == grip && !grip.IsMouseCaptured) EndScrub(null);
             }), true);
             view.AddHandler(Keyboard.PreviewKeyDownEvent, new KeyEventHandler(delegate(object sender, KeyEventArgs e) {
                 if (e.Key == Key.Space && !e.IsRepeat) Press(Host(e.OriginalSource));
@@ -49,8 +49,226 @@ namespace CodexMoyu
                 if (e.Key == Key.Space) Press(null);
             }), true);
             view.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(AnimateSwitch), true);
-            view.MouseLeave += delegate { Track(null, new Point(464, 325), new Point()); };
+            view.MouseLeave += delegate { ClearEdges(); Track(null, new Point(464, 325), new Point()); };
             view.Deactivated += delegate { RestGlass(); };
+        }
+
+        // A narrow rim samples only the painted studio, never application text.
+        // The rest of the panel has no extra render passes. There are at most
+        // two active rims: the control under the pointer and its glass pane.
+        private sealed class Refraction : Adorner
+        {
+            private readonly AdornerLayer layer;
+            private readonly VisualBrush sample;
+            private readonly RadialGradientBrush specular;
+            private readonly Pen inside, edge;
+            private readonly double radius;
+            private readonly Grid studio;
+            private readonly FrameworkElement surface;
+
+            internal Refraction(FrameworkElement target, Grid scene, double corner, bool large, bool dark) : base(target)
+            {
+                IsHitTestVisible = false;
+                ClipToBounds = true;
+                surface = target;
+                studio = scene;
+                radius = corner;
+                layer = AdornerLayer.GetAdornerLayer(target);
+                sample = new VisualBrush(scene) {
+                    AutoLayoutContent = false, ViewboxUnits = BrushMappingMode.Absolute,
+                    Stretch = Stretch.Fill, Opacity = large ? .27 : .17
+                };
+                specular = new RadialGradientBrush {
+                    MappingMode = BrushMappingMode.Absolute,
+                    RadiusX = large ? 166 : 65, RadiusY = large ? 136 : 46
+                };
+                specular.GradientStops.Add(new GradientStop(Color.FromArgb(dark ? (byte)194 : (byte)250, 255, 251, 225), 0));
+                specular.GradientStops.Add(new GradientStop(Color.FromArgb(dark ? (byte)123 : (byte)175, 255, 224, 188), .31));
+                specular.GradientStops.Add(new GradientStop(Color.FromArgb(0, 252, 182, 129), 1));
+                inside = new Pen(sample, large ? 3.4 : 2.1);
+                edge = new Pen(specular, large ? 1.6 : 1.4);
+                if (layer != null) layer.Add(this);
+                Ease(this, UIElement.OpacityProperty, .12, 1, 135);
+            }
+
+            internal void Follow(Point world)
+            {
+                double w = surface.ActualWidth, h = surface.ActualHeight;
+                if (w < 2 || h < 2 || !surface.IsVisible || layer == null) return;
+                Point p = studio.TranslatePoint(world, surface);
+                specular.GradientOrigin = specular.Center = p;
+                Point origin = surface.TranslatePoint(new Point(), studio);
+                // Look farther into the glass at its edges, as through a
+                // convex bevel. The displacement follows the incident light.
+                sample.Viewbox = new Rect(origin.X + w * .08 + (p.X - w / 2) * .13,
+                    origin.Y + h * .08 + (p.Y - h / 2) * .13, w * .84, h * .84);
+            }
+
+            internal void Detach()
+            {
+                sample.Visual = null;
+                if (layer != null) layer.Remove(this);
+            }
+
+            protected override void OnRender(DrawingContext dc)
+            {
+                if (!surface.IsVisible) return;
+                foreach (Pen pen in new[] { inside, edge })
+                {
+                    double inset = pen.Thickness / 2 + (pen == inside ? 1.1 : .3);
+                    double w = RenderSize.Width - inset * 2, h = RenderSize.Height - inset * 2;
+                    if (w <= 0 || h <= 0) return;
+                    double r = Math.Min(Math.Min(w, h) / 2, radius - inset);
+                    dc.DrawRoundedRectangle(null, pen, new Rect(inset, inset, w, h), r, r);
+                }
+            }
+        }
+
+        private Refraction paneLight, controlLight;
+
+        private void Illuminate(ref Refraction effect, FrameworkElement element, Point world, double radius, bool large)
+        {
+            if (effect != null && effect.AdornedElement != element)
+            {
+                effect.Detach();
+                effect = null;
+            }
+            if (element == null || !element.IsVisible) return;
+            if (effect == null)
+                effect = new Refraction(element, Get<Grid>("Studio"), radius, large, Object.Equals(view.Resources["DarkTheme"], true));
+            effect.Follow(world);
+        }
+
+        private void ClearEdges()
+        {
+            if (controlLight != null) controlLight.Detach();
+            if (paneLight != null) paneLight.Detach();
+            controlLight = paneLight = null;
+        }
+
+        internal void LightAt(DependencyObject source, Point world)
+        {
+            if (!Animate || !ClearGlass) return;
+            FrameworkElement control = null, pane = null;
+            double corner = 22, controlCorner = 23;
+            while (source is Visual)
+            {
+                FrameworkElement el = source as FrameworkElement;
+                if (control == null && el is ButtonBase)
+                {
+                    ButtonBase host = (ButtonBase)el;
+                    if (host.IsEnabled)
+                    {
+                        control = Part(host, "Lens");
+                        if (Object.Equals(host.Tag, "Quiet")) controlCorner = 16;
+                    }
+                }
+                if (el is TextBox) { control = el; controlCorner = 13; }
+                if (el != null && Object.Equals(el.Tag, "Pane"))
+                {
+                    pane = el;
+                    corner = el is Border ? ((Border)el).CornerRadius.TopLeft : 29;
+                    break;
+                }
+                source = VisualTreeHelper.GetParent(source);
+            }
+            Illuminate(ref controlLight, control, world, controlCorner, false);
+            Illuminate(ref paneLight, pane, world, corner, true);
+        }
+
+        // Stage a drag visually, then commit exactly once at release. A normal
+        // click, Space or arrow still follows the standard RadioButton path.
+        private StackPanel grip;
+        private Point grab;
+        private TransformGroup stretching;
+        private bool verticalGrip;
+
+        private void Touch(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton != MouseButton.Left) return;
+            ButtonBase button = Host(e.OriginalSource);
+            Press(button);
+            RadioButton radio = button as RadioButton;
+            if (radio == null || !radio.IsEnabled || !(radio.Parent is StackPanel)) return;
+            grip = (StackPanel)radio.Parent;
+            grab = e.GetPosition(grip);
+        }
+
+        private Grid Runner
+        {
+            get
+            {
+                string id = ((RadioButton)grip.Children[0]).GroupName;
+                return Get<Grid>(verticalGrip ? "NavLens" : id == "Mode" ? "ModeLens" : "FocusLens");
+            }
+        }
+
+        private void Scrub(MouseEventArgs e)
+        {
+            Point p = e.GetPosition(grip);
+            if (stretching == null)
+            {
+                if ((p - grab).Length < SystemParameters.MinimumHorizontalDragDistance) return;
+                if (!grip.CaptureMouse()) { grip = null; return; }
+            }
+            DragLens(grip, p);
+            e.Handled = true;
+        }
+
+        internal void DragLens(StackPanel track, Point p)
+        {
+            if (stretching == null)
+            {
+                grip = track;
+                verticalGrip = grip.Name == "Navigation";
+                Press(null);
+                stretching = new TransformGroup();
+                stretching.Children.Add(Animate ? new ScaleTransform(verticalGrip ? .96 : 1.10, verticalGrip ? 1.17 : .94) : new ScaleTransform());
+                stretching.Children.Add(new TranslateTransform());
+                Runner.RenderTransform = stretching;
+            }
+            double length = verticalGrip ? grip.ActualHeight : grip.ActualWidth;
+            double step = length / grip.Children.Count;
+            double offset = (verticalGrip ? p.Y : p.X) - step / 2;
+            offset = Math.Max(0, Math.Min(length - step, offset));
+            var translate = (TranslateTransform)stretching.Children[1];
+            if (verticalGrip) translate.Y = offset;
+            else translate.X = offset;
+        }
+
+        private void Release(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton != MouseButton.Left) return;
+            Press(null);
+            if (grip == null) return;
+            if (stretching != null) e.Handled = true;
+            EndScrub(e.GetPosition(grip));
+        }
+
+        internal void EndScrub(Point? at)
+        {
+            if (grip == null) return;
+            if (stretching == null) { grip = null; return; }
+            StackPanel tabs = grip;
+            Grid lens = Runner;
+            grip = null;
+            stretching = null;
+            if (tabs.IsMouseCaptured) tabs.ReleaseMouseCapture();
+            if (!tabs.IsVisible) return;
+            double length = verticalGrip ? tabs.ActualHeight : tabs.ActualWidth;
+            double step = length / tabs.Children.Count;
+            if (at.HasValue && tabs.IsEnabled && new Rect(tabs.RenderSize).Contains(at.Value))
+            {
+                int found = (int)((verticalGrip ? at.Value.Y : at.Value.X) / step);
+                var radio = (RadioButton)tabs.Children[Math.Min(tabs.Children.Count - 1, found)];
+                if (radio.IsChecked != true)
+                {
+                    radio.IsChecked = true;
+                    return;
+                }
+            }
+            for (int i = 0; i < tabs.Children.Count; i++)
+                if (((RadioButton)tabs.Children[i]).IsChecked == true) Slide(lens, !verticalGrip, i * step, Animate, false);
         }
 
         private static ButtonBase Host(object target)
@@ -68,7 +286,9 @@ namespace CodexMoyu
 
         private void FollowPointer(object sender, MouseEventArgs e)
         {
+            if (grip != null && e.LeftButton == MouseButtonState.Pressed) Scrub(e);
             if (!Animate || !ClearGlass || !view.IsActive) return;
+            LightAt(e.OriginalSource as DependencyObject, e.GetPosition(Get<Grid>("Studio")));
             ButtonBase host = Host(e.OriginalSource);
             Track(host, e.GetPosition(Get<Grid>("Studio")), host == null ? new Point() : e.GetPosition(host));
         }
@@ -146,6 +366,8 @@ namespace CodexMoyu
 
         private void RestGlass()
         {
+            ClearEdges();
+            EndScrub(null);
             StopFollowing();
             aim = light = new Point();
             Refract(0, 0);
@@ -209,6 +431,20 @@ namespace CodexMoyu
             Ease(squeeze, ScaleTransform.ScaleYProperty, before == null ? 1 : before.ScaleY, squeeze.ScaleY, 100);
         }
 
+        // Peak elongation precedes the overshoot in position. Interrupting a
+        // slide preserves both its current location and its current stretch.
+        private static void AnimateStretch(ScaleTransform scale, DependencyProperty axis, double from, double peak, int ms)
+        {
+            var a = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
+            a.KeyFrames.Add(new LinearDoubleKeyFrame(from, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+            a.KeyFrames.Add(new SplineDoubleKeyFrame(peak, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(ms * .36)),
+                new KeySpline(.18, .62, .31, 1)));
+            a.KeyFrames.Add(new SplineDoubleKeyFrame(1 - (peak - 1) * .13, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(ms * .72)),
+                new KeySpline(.2, .0, .4, 1)));
+            a.KeyFrames.Add(new SplineDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(ms)), new KeySpline(.3, 0, .28, 1)));
+            scale.BeginAnimation(axis, a);
+        }
+
         private static void Slide(FrameworkElement lens, bool horizontal, double end, bool animate, bool thumb)
         {
             TransformGroup old = lens.RenderTransform as TransformGroup;
@@ -216,25 +452,57 @@ namespace CodexMoyu
             double start = last == null ? 0 : horizontal ? last.X : last.Y;
             if (thumb) start += end; // toggle template has already moved to the new edge
             double target = thumb ? 0 : end;
-            if (start == target && last != null && !thumb && !last.HasAnimatedProperties) return;
             ScaleTransform scale = new ScaleTransform();
             TranslateTransform move = new TranslateTransform(horizontal ? target : 0, horizontal ? 0 : target);
             TransformGroup group = new TransformGroup();
             group.Children.Add(scale);
             group.Children.Add(move);
             lens.RenderTransform = group;
-            if (!animate || start == target) return;
+            if (!animate) return;
+            ScaleTransform from = old == null ? scale : (ScaleTransform)old.Children[0];
+            if (start == target)
+            {
+                if (from.ScaleX != 1) Ease(scale, ScaleTransform.ScaleXProperty, from.ScaleX, 1, 188);
+                if (from.ScaleY != 1) Ease(scale, ScaleTransform.ScaleYProperty, from.ScaleY, 1, 188);
+                return;
+            }
             double over = Math.Min(thumb ? 1.1 : 3.5, Math.Abs(target - start) * .047) * Math.Sign(target - start);
             int ms = thumb ? 278 : horizontal ? 321 : 368;
             Spring(move, horizontal ? TranslateTransform.XProperty : TranslateTransform.YProperty, start, target + over, target, ms);
             double stretch = thumb ? .31 : horizontal ? .13 : Math.Min(.32, .12 + Math.Abs(target - start) * .001);
-            Spring(scale, horizontal ? ScaleTransform.ScaleXProperty : ScaleTransform.ScaleYProperty, 1, 1 + stretch, 1, ms - 22);
-            Spring(scale, horizontal ? ScaleTransform.ScaleYProperty : ScaleTransform.ScaleXProperty, 1, .93, 1, ms - 22);
+            AnimateStretch(scale, ScaleTransform.ScaleXProperty, from.ScaleX, horizontal ? 1 + stretch : .93, ms);
+            AnimateStretch(scale, ScaleTransform.ScaleYProperty, from.ScaleY, horizontal ? .93 : 1 + stretch, ms);
+        }
+
+        private void MoveLight(int index)
+        {
+            Point[] centers = { new Point(), new Point(80, -157), new Point(365, -42), new Point(620, -70), new Point(595, -305) };
+            var pool = Get<FrameworkElement>("Pool");
+            TranslateTransform old = pool.RenderTransform as TranslateTransform;
+            var next = new TranslateTransform(centers[index].X, centers[index].Y);
+            pool.RenderTransform = next;
+            if (!Animate || !ClearGlass) return;
+            Ease(next, TranslateTransform.XProperty, old == null ? 0 : old.X, next.X, 645);
+            Ease(next, TranslateTransform.YProperty, old == null ? 0 : old.Y, next.Y, 645);
+        }
+
+        private void EnterGlass()
+        {
+            if (!Animate || !view.IsActive) return;
+            Grid layout = Get<Grid>("MainLayout");
+            layout.RenderTransformOrigin = new Point(.52, .45);
+            var size = new ScaleTransform();
+            layout.RenderTransform = size;
+            Ease(layout, UIElement.OpacityProperty, .74, 1, 168);
+            Ease(size, ScaleTransform.ScaleXProperty, .984, 1, 310);
+            Ease(size, ScaleTransform.ScaleYProperty, .977, 1, 330);
         }
 
         private void ChangePage(string before, string next, RadioButton tab)
         {
+            ClearEdges();
             int index = Array.IndexOf(Pages, next);
+            MoveLight(index);
             double row = tab.Height + tab.Margin.Top + tab.Margin.Bottom;
             Slide(Get<Grid>("NavLens"), false, row * index, Animate, false);
             if (!Animate) return;
@@ -265,6 +533,8 @@ namespace CodexMoyu
 
         private void ShowSheet()
         {
+            ClearEdges();
+            EndScrub(null);
             Grid overlay = Get<Grid>("Overlay");
             overlay.BeginAnimation(UIElement.OpacityProperty, null);
             overlay.IsHitTestVisible = true;
@@ -282,6 +552,7 @@ namespace CodexMoyu
         private void HideSheet()
         {
             Grid overlay = Get<Grid>("Overlay");
+            ClearEdges();
             overlay.IsHitTestVisible = false;
             Get<Grid>("MainLayout").Effect = null;
             if (!Animate) { Visible("Overlay", false); return; }

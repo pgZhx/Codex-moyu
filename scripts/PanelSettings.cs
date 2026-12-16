@@ -254,6 +254,7 @@ namespace CodexMoyu
 
         private void RenderSites()
         {
+            ClearEdges();
             StackPanel list = Get<StackPanel>("SiteList");
             list.Children.Clear();
             SiteCountChanged();

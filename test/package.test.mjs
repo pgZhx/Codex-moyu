@@ -56,6 +56,7 @@ const EXPECTED_FILES = [
   'art/tide-night.png',
   'art/README.md',
   'scripts/render-fish.py',
+  'scripts/render-glass.py',
   'scripts/pack-fish.mjs',
   'test/motion.test.mjs',
   'docs/images/control-panel.gif',

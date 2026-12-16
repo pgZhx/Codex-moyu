@@ -114,6 +114,7 @@ async function run() {
       console.log('Mac 界面演示使用临时设置。关闭预览窗口即可结束。');
       await page.waitForEvent('close', { timeout: 0 });
     } else {
+      console.log('测试目录  ' + dir);
       await exercise(page, setup, registerSampleApps, dir);
       assert.deepEqual(errors, []);
       console.log('PASS  WebKit 面板、离线动效、偏好保存与本机消息桥');
@@ -133,6 +134,84 @@ async function run() {
       await rm(preview ? dir : work, { recursive: true, force: true, maxRetries: 3 });
     }
   }
+}
+
+// Use the real pointer path. Configuration writes still go exclusively to
+// the isolated fixture and no native desktop applications are controlled.
+async function exerciseGlass(page, click, capture) {
+  const point = selector => page.locator(selector).first().evaluate(node => {
+    const r = node.getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 2];
+  });
+  const at = action => '[data-action="' + action + '"]';
+  const drag = async (from, to, cancel = false) => {
+    const start = await point(from), end = await point(to);
+    await page.mouse.move(...start);
+    await page.mouse.down();
+    await page.mouse.move(...end, { steps: 9 });
+    await page.waitForSelector('.dragging');
+    if (cancel) await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await page.waitForSelector('.dragging', { state: 'detached' });
+    await page.waitForFunction(() => !document.querySelector('main').inert);
+  };
+  async function aligned(group, active) {
+    const delta = await page.locator(group).first().evaluate((box, sel) => {
+      const target = box.querySelector(sel)?.getBoundingClientRect();
+      const lens = box.querySelector('.runner').getBoundingClientRect();
+      return target ? Math.max(Math.abs(target.x - lens.x), Math.abs(target.y - lens.y),
+        Math.abs(target.width - lens.width), Math.abs(target.height - lens.height)) : -1;
+    }, active);
+    assert.ok(delta >= 0 && delta <= 1, group + ' 选中项与玻璃未对齐 ' + delta);
+  }
+  const settled = () => page.evaluate(() => Promise.allSettled(document.getAnimations().map(a => a.finished)).then(() => true));
+  const [x,y] = await point(at('toggle'));
+  await page.mouse.move(x-32,y-4);
+  await page.waitForFunction(() => !!document.querySelector('.hero .primary').style.getPropertyValue('--px'));
+  const first = await page.locator(at('toggle')).evaluate(el => parseFloat(el.style.getPropertyValue('--px')));
+  await page.mouse.move(x+26,y-4);
+  await page.waitForFunction(start => parseFloat(document.querySelector('.hero .primary').style.getPropertyValue('--px')) > start+40, first);
+  await page.mouse.down();
+  await page.waitForFunction(() => new DOMMatrix(getComputedStyle(document.querySelector('.hero .primary')).transform).m22 < .96);
+  await capture('press');
+  await page.mouse.move(312, 10);
+  await page.mouse.up();
+  await drag('nav '+at('nav:home'), 'nav '+at('nav:apps'), true);
+  await settled();
+  await aligned('nav', at('nav:home') + '[aria-current=true]');
+  await drag('nav '+at('nav:home'), 'nav '+at('nav:prefs'));
+  await page.waitForSelector('.segment');
+  await settled();
+  await aligned('nav', at('nav:prefs') + '[aria-current=true]');
+  const all = at('pick:siteMode:all'), random = at('pick:siteMode:random');
+  await drag(all, random, true);
+  await settled();
+  await aligned('.segment', all + '[aria-pressed=true]');
+  assert.equal(await page.locator('#save').isDisabled(), true);
+  await drag(all, random);
+  await settled();
+  await aligned('.segment', random + '[aria-pressed=true]');
+  assert.equal(await page.locator('#save').isEnabled(), true);
+  await page.locator(random).press('ArrowLeft');
+  await settled();
+  await aligned('.segment', at('pick:siteMode:rotate') + '[aria-pressed=true]');
+  await click('motion');
+  assert.equal(await page.locator('html').evaluate(el => el.classList.contains('no-motion')), true);
+  await click('pick:siteMode:all');
+  assert.equal(await page.locator('.runner').evaluateAll(els => els.flatMap(el => el.getAnimations()).length), 0);
+  await click('revert');
+  await page.waitForSelector('dialog[open]');
+  await page.click('#ok');
+  await page.waitForSelector('html:not(.no-motion)');
+  await click('nav:sites');
+  await click('add');
+  await settled();
+  await capture('dialog');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('dialog[open]', { state: 'detached' });
+  await page.waitForFunction(() => document.activeElement?.dataset.action === 'add');
+  await click('nav:home');
+  await page.waitForSelector('#fish.live');
 }
 
 async function exercise(page, setup, register, dir) {
@@ -177,6 +256,7 @@ async function exercise(page, setup, register, dir) {
   await page.waitForSelector('#fish.live');
   const poster = await page.locator('#fish').evaluate(canvas => canvas.toDataURL());
   await page.waitForFunction(frame => document.querySelector('#fish')?.toDataURL() !== frame, poster);
+  await exerciseGlass(page, click, capture);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.waitForSelector('#fish.live', { state: 'detached' });
 
@@ -204,7 +284,14 @@ async function exercise(page, setup, register, dir) {
   await capture('sites');
 
   await click('nav:prefs');
-  await page.locator('[data-field=openDelaySeconds]').fill('9');
+  await page.locator('[data-field=openDelaySeconds]').fill('8');
+  await click('step:openDelaySeconds:1');
+  await click('step:maxBreakMinutes:-1');
+  assert.equal(await page.locator('[data-field=maxBreakMinutes]').inputValue(), '0');
+  await page.locator('[data-field=maxBreakMinutes]').fill('180');
+  await click('step:maxBreakMinutes:1');
+  assert.equal(await page.locator('[data-field=maxBreakMinutes]').inputValue(), '180');
+  await page.locator('[data-field=maxBreakMinutes]').fill('0');
   await click('pick:siteMode:rotate');
   await click('pick:focusMode:never');
   await click('resume');

@@ -28,6 +28,7 @@
     <GradientStop Offset="1" Color="#3DFFF7EE"/>
   </LinearGradientBrush>
   <Style x:Key="Card" TargetType="Border">
+    <Setter Property="Tag" Value="Pane"/>
     <Setter Property="Background" Value="{DynamicResource Frost}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource Rim}"/>
     <Setter Property="BorderThickness" Value="1"/>

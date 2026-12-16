@@ -30,10 +30,10 @@
 body{margin:0;accent-color:var(--clay);display:grid;grid-template-columns:208px minmax(0,1fr);height:100vh;overflow:hidden;background:var(--paper);font:500 14px/1.6 var(--serif);color:var(--ink);user-select:none}
 [hidden]{display:none!important}
 #studio,#drift,#bloom{position:fixed;inset:0;pointer-events:none;overflow:hidden}
-#drift{inset:-30px;background:radial-gradient(ellipse 38% 48% at 14% 88%,var(--pool),transparent),
-  radial-gradient(ellipse 49% 60% at 86% 16%,var(--amber),transparent)}
+#pool{position:absolute;left:-24%;top:40%;width:76%;height:96%;background:radial-gradient(ellipse closest-side,var(--pool),transparent);transition:transform .645s cubic-bezier(.18,.81,.28,1)}
+#drift{inset:-30px;background:radial-gradient(ellipse 49% 60% at 86% 16%,var(--amber),transparent)}
 #drift path{fill:var(--ribbon);stroke:var(--edge);stroke-width:.8}
-#drift svg{width:100%;height:100%}
+#drift svg{width:100%;height:100%;position:relative}
 #bloom{margin:auto;width:560px;height:455px;background:radial-gradient(ellipse closest-side,var(--bloom),transparent)}
 #drift,#bloom,.tide,.drops{transition:transform .42s cubic-bezier(.16,.78,.3,1)}
 aside,main{position:relative;min-height:0;min-width:0;display:flex;flex-direction:column}
@@ -157,7 +157,10 @@ strong,h1,h2,h3,button{font-weight:600}
 .segment button{width:88px;height:34px;border:none;padding:5px 7px;font-size:13px;font-weight:500;color:var(--muted);background:none;box-shadow:none}
 .segment button[aria-pressed=true]{color:var(--accent);font-weight:600}
 input{border:1px solid var(--line);border-radius:13px;box-shadow:inset 0 1px 3px #5f2c0c0a;background:var(--paper);padding:9px 12px;width:100%;user-select:text}
-input[type=number]{width:84px;text-align:center;padding:7px;font-weight:550;font-size:16px}
+input[type=number]{width:58px;text-align:center;font-weight:550;font-size:16px;border-radius:12px;padding:3px;height:32px;appearance:textfield}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;appearance:none;margin:0}
+.stepper{display:flex;align-items:center;border-radius:22px;padding:3px;border:1px solid var(--edge);background:var(--segment);box-shadow:inset 0 1px 2px #532c1112}
+.stepper button{width:32px;height:32px;padding:0;font-size:19px;line-height:1;font-weight:500;color:var(--muted)}
 .unit{width:32px}
 .connect{padding:19px 22px;margin-top:14px}
 .connect .app{padding:0}
@@ -165,7 +168,9 @@ input[type=number]{width:84px;text-align:center;padding:7px;font-weight:550;font
 .connect .row:last-child{justify-content:flex-start;flex-wrap:wrap}
 .event{display:grid;grid-template-columns:110px 125px 1fr;align-items:center;padding:14px 0}
 dialog{width:490px;color:var(--ink);padding:26px;background:var(--sheet);border-radius:28px;box-shadow:var(--rim),0 20px 54px #38281730}
-dialog::backdrop{background:#29252045;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+dialog::backdrop{background:#29252045}
+aside,main{transition:filter .17s ease-out}
+body:has(dialog[open])>aside,body:has(dialog[open])>main{filter:blur(5.5px)}
 dialog[open]{animation:surface .31s var(--spring)}
 dialog[open]::backdrop{animation:lightIn .17s ease-out}
 @keyframes surface{from{opacity:.12;transform:scale(.91,.88)}to{opacity:1;transform:none}}
@@ -175,6 +180,29 @@ dialog label{display:grid;gap:6px;margin:16px 0 8px;font-weight:550}
 dialog .row{margin-top:22px;justify-content:flex-end}
 dialog p{overflow-wrap:anywhere}
 #formError{margin-top:8px;font-size:13px}
+/* A masked reflective edge leaves the center free of specular light. */
+.card,dialog,.segment,.hero,aside{--reach:160px}
+.card{position:relative}
+aside:before,.card:not(button):before,dialog:before,.segment:before,.hero:before,
+button:not(.toggle):not(.runner):not(nav button):not(.stats button):after{
+  content:"";position:absolute;pointer-events:none;inset:0;border-radius:inherit;padding:2px;
+  background:radial-gradient(ellipse var(--reach,64px) var(--reach,64px) at var(--px,50%) var(--py,0),
+    #fffefa,#ffdfbfa3 37%,#de8c4533 65%,transparent);
+  -webkit-mask:linear-gradient(white 0 0) content-box,linear-gradient(white 0 0);
+  mask:linear-gradient(white 0 0) content-box,linear-gradient(white 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+  opacity:0;transition:opacity .22s ease-out;z-index:1;
+}
+aside:hover:before,.card:not(button):hover:before,dialog[open]:hover:before,.segment:hover:before,.hero:hover:before,
+button:enabled:hover:not(.toggle):not(nav button):not(.stats button):after{opacity:.83}
+button.primary:hover:enabled:after{opacity:.55}
+button:enabled:active:before{opacity:.88;transform:scale(.97,.92)}
+button:enabled:active:after{opacity:.95}
+button.link,.icon,.site button.name{--reach:42px}
+nav,.segment{touch-action:none}
+nav.dragging button:active,.segment.dragging button:active{transform:none}
+nav.dragging .runner,.segment.dragging .runner{filter:saturate(1.13) brightness(1.04)}
+nav.dragging button,.segment.dragging button{cursor:grabbing}
 @media(max-width:860px){
   body{grid-template-columns:169px minmax(0,1fr)}
   .brand{font-size:16px;gap:5px;padding-left:1px}
@@ -196,13 +224,13 @@ dialog p{overflow-wrap:anywhere}
   #feedback{min-height:37px}
   nav button,nav .runner{height:41px}
   aside footer{padding-top:10px}
-  .hero{min-height:193px;padding:16px 20px}
+  .hero{min-height:187px;padding:16px 20px}
   .hero p{margin-bottom:9px;font-size:13px;line-height:1.48;width:60%;text-wrap:pretty}
   .hero h2{font-size:27px;margin:4px 0}
   .stats{padding:7px 0;margin:5px 0}
   .pair{margin-top:3px}
   .pair .app{padding:7px 12px}
-  #page{margin-block:0;padding-block:0}
+  #page{margin-block:0 -4px;padding-block:0 4px}
   .pair .appName{font-size:17px}
   .pair .app small{margin-top:1px}
 }
@@ -234,14 +262,16 @@ dialog p{overflow-wrap:anywhere}
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
   :root{--rail:var(--side);--frost:var(--surface);--lens:var(--surface);--sheet:var(--surface);--edge:var(--muted);
     --low:var(--muted);--primary:var(--clay);--chosen:var(--selected);--segment:var(--paper);--rim:inset 0 0 transparent}
-  #studio,.tide,.drops,button:before{display:none}
+  body:has(dialog[open])>aside,body:has(dialog[open])>main{filter:none}
+  #studio,.tide,.drops,button:before,button:not(.toggle):not(nav button):not(.stats button):after,
+  aside:before,.card:not(button):before,dialog:before,.segment:before,.hero:before{display:none}
   aside,.card,dialog,.hero,.runner,#refresh,dialog::backdrop{-webkit-backdrop-filter:none;backdrop-filter:none}
 }
 </style>
 </head>
 <body>
 <div id="studio" aria-hidden="true">
-  <div id="drift"><svg viewBox="0 0 992 714" preserveAspectRatio="none">
+  <div id="drift"><div id="pool"></div><svg viewBox="0 0 992 714" preserveAspectRatio="none">
     <path d="M-30 402C150 335 240 723 543 650S885 428 1090 484L1110 840H-10Z"/>
     <path d="M-55 446C230 493 266 838 735 652S1060 357 1130 355V780H-55Z" style="fill:var(--amber);stroke:none;opacity:.32"/>
     <path d="M524 -35C836 42 766 260 1080 231L1100 -60Z"/>
@@ -375,12 +405,17 @@ async function refresh(manual=false) {
   try {
     const next=await call('status');
     if(busy)return;
+    const first=!state;
     const different=JSON.stringify(next)!==JSON.stringify(state);
     updateStatus(next);
     if(page==='events') {
       const list=(await call('activity')).events;
       if(page==='events' && (manual || JSON.stringify(events)!==JSON.stringify(list))){events=list;render();}
     } else if((different || manual) && (page==='home'||page==='apps')) render();
+    if(first&&flows()&&document.hasFocus()){
+      for(const pane of document.querySelectorAll('aside,main'))
+        pane.animate([{opacity:.74,transform:'scale(.984,.977)'},{opacity:1,transform:'none'}],{duration:310,easing:'cubic-bezier(.18,.75,.28,1)'});
+    }
     if(manual) feedback('已刷新本机状态。');
   } catch(error) { feedback(error.message,true); }
   finally { refreshing=false; }
@@ -502,7 +537,10 @@ const hints={
 function prefsView() {
   const s=draft.settings;
   const row=(name,desc,input)=>`<div class="option row"><div><h3>${name}</h3><small>${desc}</small></div>${input}</div>`;
-  const number=(field,label,unit,max)=>`<div class="row"><input aria-label="${label}" type="number" min="0" max="${max}" data-field="${field}" value="${esc(s[field])}"><span class="unit">${unit}</span></div>`;
+  const number=(field,label,unit,max)=>`<div class="row"><div class="stepper">
+    <button class="icon" aria-label="减少${label}" data-action="step:${field}:-1">−</button>
+    <input aria-label="${label}" type="number" min="0" max="${max}" data-field="${field}" value="${esc(s[field])}">
+    <button class="icon" aria-label="增加${label}" data-action="step:${field}:1">+</button></div><span class="unit">${unit}</span></div>`;
   const choices=(key,map)=>`<div class="segment"><i class="runner" aria-hidden="true"></i>${Object.entries(map).map(([v,label])=>`<button aria-pressed="${s[key]===v}" data-action="pick:${key}:${v}">${label}</button>`).join('')}</div>`;
   return `<div class="card options">
     ${row('打开延迟','0–300 秒，倒计时内结束就不弹窗。',number('openDelaySeconds','打开延迟','秒',300))}
@@ -511,7 +549,7 @@ function prefsView() {
     ${row('网站打开方式',hints.siteMode[s.siteMode],choices('siteMode',{all:'全部打开',rotate:'依次轮换',random:'随机一个'}))}
     ${row('任务结束时',hints.focusMode[s.focusMode],choices('focusMode',{smart:'智能回焦',always:'总是返回',never:'仅收起'}))}
     ${row('自动续播','下次打开时，尝试恢复暂停的音视频。',toggle('自动续播',s.resumePlayback,'resume'))}
-    ${row('界面动效','小鱼游动和切页过渡，遵循系统的动画设置。',toggle('界面动效',s.motionEnabled,'motion'))}</div>`;
+    ${row('界面动效','跟光、按压回弹与小鱼游动，遵循系统设置。',toggle('界面动效',s.motionEnabled,'motion'))}</div>`;
 }
 
 function appsView() {
@@ -539,6 +577,8 @@ function historyView() {
 }
 function render() {
   if(!state)return;
+  const lit=({home:[0,0],sites:[8,-22],prefs:[37,-6],apps:[63,-10],events:[60,-43]})[page];
+  $('#pool').style.transform='translate('+lit[0]+'vw,'+lit[1]+'vh)';
   $('h1').textContent=pages[page];
   document.querySelectorAll('nav button').forEach(btn=>btn.setAttribute('aria-current',btn.dataset.action==='nav:'+page));
   $('#edit').hidden=!['sites','prefs'].includes(page);
@@ -549,7 +589,9 @@ function render() {
   tick(); syncMotion();
   if(focus)Array.from(document.querySelectorAll('#page button')).find(button=>button.dataset.action===focus)?.focus({preventScroll:true});
 }
+let dialogOwner,activation;
 function modal(title,body,ok,callback,site) {
+  dialogOwner=activation||document.activeElement;
   $('#dialog h3').textContent=title; $('#dialog p').textContent=body;
   $('#ok').textContent=ok;$('#fields').hidden=!site;$('#formError').textContent='';
   $('#name').value=site?.name||'';$('#url').value=site?.url||'';
@@ -616,6 +658,14 @@ async function dispatch(key) {
       remove?'解除接入':'确认接入',()=>act(()=>mutate(action,{provider:arg,mode:value},remove?'已解除接入。':note)));
   }
   if(!draft)return;
+  if(action==='step'){
+    const field=$('[data-field="'+arg+'"]');
+    if(!field)return;
+    const current=Number.isFinite(field.valueAsNumber)?Math.trunc(field.valueAsNumber):0;
+    field.value=Math.max(+field.min,Math.min(+field.max,current+Number(value)));
+    field.dispatchEvent(new Event('input',{bubbles:true}));
+    return;
+  }
   if(action==='save'&&dirty){
     const s=draft.settings;
     if(!s.sites.some(site=>site.enabled)){feedback('请至少启用一个网站。',true);return;}
@@ -670,8 +720,13 @@ $('nav').innerHTML='<i class="runner" aria-hidden="true"></i>'+Object.entries(pa
 $('#refresh').innerHTML=icon('refresh');
 $('#cancel').onclick=()=>$('#dialog').close();
 document.addEventListener('click',event=>{
+  if(swallow && event.detail>0){swallow=false;event.preventDefault();return}
   const btn=event.target.closest('button[data-action]');
-  if(btn&&!btn.disabled)dispatch(btn.dataset.action).catch(error=>feedback(error.message,true));
+  if(btn&&!btn.disabled){
+    activation=btn;
+    dispatch(btn.dataset.action).catch(error=>feedback(error.message,true));
+    activation=null;
+  }
 });
 document.addEventListener('input',event=>{
   const field=event.target.dataset.field;
@@ -711,22 +766,97 @@ function clearLight() {
 function shine(){
   shineFrame=0;
   if(!pointer||!flows()||solid.matches)return;
-  const {x,y,button}=pointer;
+  const {x,y,button,pane}=pointer;
   if(!$('#dialog').open)refract(x*2/innerWidth-1,y*2/innerHeight-1);
-  if(button?.isConnected){
-    const box=button.getBoundingClientRect();
-    button.style.setProperty('--mx',(x-box.left)+'px');
-    button.style.setProperty('--my',(y-box.top)*.22+'px');
+  for(const node of [button,pane]){
+    if(!node?.isConnected)continue;
+    const box=node.getBoundingClientRect();
+    node.style.setProperty('--px',(x-box.left)+'px');
+    node.style.setProperty('--py',(y-box.top)+'px');
+    if(node===button){
+      node.style.setProperty('--mx',(x-box.left)+'px');
+      node.style.setProperty('--my',(y-box.top)*.22+'px');
+    }
   }
 }
 document.addEventListener('pointermove',event=>{
   if(!flows()||solid.matches||document.hidden||!document.hasFocus())return;
-  pointer={x:event.clientX,y:event.clientY,button:event.target.closest('button:enabled')};
+  pointer={x:event.clientX,y:event.clientY,button:event.target.closest('button:enabled'),
+    pane:event.target.closest('.card:not(button),.hero,aside,dialog,.segment')};
   if(!shineFrame)shineFrame=requestAnimationFrame(shine);
 },{passive:true});
 document.documentElement.addEventListener('pointerleave',clearLight);
 window.addEventListener('blur',clearLight);
 solid.addEventListener('change',clearLight);
+
+// Pointer capture keeps a travelling capsule attached during a drag. No
+// selection or draft changes until the pointer is released inside the track.
+let scrub=null, swallow=false;
+function endScrub(event){
+  if(!scrub)return;
+  const {id,button,group,dragging}=scrub;
+  scrub=null;
+  if(!dragging)return;
+  swallow=true;
+  group.classList.remove('dragging');
+  if(button.hasPointerCapture(id))button.releasePointerCapture(id);
+  const box=group.getBoundingClientRect();
+  const options=Array.from(group.querySelectorAll('button'));
+  const inside=event&&event.clientX>=box.left&&event.clientX<=box.right&&event.clientY>=box.top&&event.clientY<=box.bottom;
+  const next=inside&&options.reduce((a,b)=>gap(a)<gap(b)?a:b);
+  function gap(item){
+    const r=item.getBoundingClientRect();
+    return Math.abs(r.x+r.width/2-event.clientX)+Math.abs(r.y+r.height/2-event.clientY);
+  }
+  const lens=group.querySelector('.runner');
+  lens.dataset.end='drag';
+  if(!next||next.matches('[aria-current=true],[aria-pressed=true]'))placeLens(group);
+  else dispatch(next.dataset.action).catch(error=>{placeLens(group);feedback(error.message,true)});
+}
+document.addEventListener('pointerdown',event=>{
+  if(!event.isPrimary||event.button!==0)return;
+  swallow=false;
+  const button=event.target.closest('nav button,.segment button');
+  if(!button||button.disabled||busy||$('#dialog').open)return;
+  const group=button.parentElement;
+  scrub={id:event.pointerId,button,group,startX:event.clientX,startY:event.clientY,dragging:false};
+});
+document.addEventListener('pointermove',event=>{
+  if(scrub?.id!==event.pointerId)return;
+  const {id,button,group,startX,startY}=scrub;
+  const lens=group.querySelector('.runner');
+  if(!scrub.dragging){
+    if(Math.hypot(event.clientX-startX,event.clientY-startY)<4)return;
+    button.setPointerCapture(id);
+    scrub.dragging=true;
+    group.classList.add('dragging');
+    for(const effect of lens.getAnimations())effect.cancel();
+  }
+  const vertical=group.tagName==='NAV';
+  const r=group.getBoundingClientRect();
+  const delta=vertical?event.clientY-r.top-lens.offsetTop-lens.offsetHeight/2:event.clientX-r.left-lens.offsetLeft-lens.offsetWidth/2;
+  const limit=vertical?r.height-2*lens.offsetTop-lens.offsetHeight:r.width-2*lens.offsetLeft-lens.offsetWidth;
+  const offset=Math.min(limit,Math.max(0,delta));
+  const stretch=flows()?(vertical?' scale(.96,1.17)':' scale(1.10,.94)'):'';
+  lens.style.transform=(vertical?'translateY(':'translateX(')+offset+'px)'+stretch;
+});
+document.addEventListener('pointerup',event=>{if(scrub?.id===event.pointerId)endScrub(event)});
+for(const reason of ['pointercancel','lostpointercapture'])document.addEventListener(reason,event=>{
+  if(scrub?.id===event.pointerId)endScrub();
+});
+window.addEventListener('blur',()=>endScrub());
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&scrub){event.preventDefault();endScrub();return}
+  if(event.metaKey||event.ctrlKey||event.altKey||busy)return;
+  const target=event.target.closest('nav button,.segment button');
+  if(!target)return;
+  const list=Array.from(target.parentElement.querySelectorAll('button'));
+  const step=({ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1})[event.key];
+  if(!step&&!['Home','End'].includes(event.key))return;
+  event.preventDefault();
+  const i=step?(list.indexOf(target)+step+list.length)%list.length:event.key==='Home'?0:list.length-1;
+  list[i].focus();list[i].click();
+});
 
 function placeLens(group,animate=true) {
   const lens=group.querySelector('.runner');
@@ -815,7 +945,15 @@ film.addEventListener('load',syncMotion);
 reduced.addEventListener('change',()=>{ motionPreference();syncMotion(); });
 window.addEventListener('focus',syncMotion);
 window.addEventListener('blur',syncMotion);
-$('#dialog').addEventListener('close',syncMotion);
+$('#dialog').addEventListener('close',()=>{
+  if(!$('#dialog').open){
+    const opener=dialogOwner?.isConnected?dialogOwner:null;
+    const restore=opener||Array.from(document.querySelectorAll('button[data-action]')).find(b=>b.dataset.action===dialogOwner?.dataset.action);
+    if(restore&&!restore.disabled)restore.focus({preventScroll:true});
+    dialogOwner=null;
+    syncMotion();
+  }
+});
 document.addEventListener('visibilitychange',()=>{syncMotion();if(!document.hidden)refresh();});
 refresh();
 </script>

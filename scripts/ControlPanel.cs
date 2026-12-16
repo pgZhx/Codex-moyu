@@ -140,6 +140,7 @@ namespace CodexMoyu
 
         private void OnKey(object sender, KeyEventArgs args)
         {
+            if (args.Key == Key.Escape && stretching != null) { EndScrub(null); args.Handled = true; return; }
             if (dialog)
             {
                 if (args.Key == Key.Escape) { Dismiss(); args.Handled = true; }
@@ -317,8 +318,10 @@ namespace CodexMoyu
         {
             if (next == null || next.today == null || next.apps == null || !next.apps.ContainsKey("codex")
                 || !next.apps.ContainsKey("antigravity")) throw new InvalidDataException("状态信息不完整，请重新启动面板。");
+            bool started = state == null;
             state = next;
             valid = true;
+            if (started) EnterGlass();
             bool update = next.controllerUpdate != null;
             bool matches = next.running && !String.IsNullOrEmpty(next.controllerVersion) && next.controllerVersion == next.appVersion;
             Label("Service", next.warning ? "需要检查" : update ? "后台版本不同" : next.running ? "后台已连接" : "后台待命");
@@ -356,7 +359,7 @@ namespace CodexMoyu
             bool visible = state != null && page == "Home" && !dialog && view.IsVisible &&
                 view.IsActive && view.WindowState != WindowState.Minimized;
             Motion.Update(visible, state != null && Animate);
-            if ((!Animate || !ClearGlass || !view.IsVisible) && following) RestGlass();
+            if (!Animate || !ClearGlass || !view.IsVisible) RestGlass();
         }
 
         private void RenderProgress(Reply s, long now)
@@ -447,7 +450,10 @@ namespace CodexMoyu
             confirm = null;
             HideSheet();
             Get<Grid>("MainLayout").IsEnabled = true;
-            if (previousFocus != null) Keyboard.Focus(previousFocus);
+            FrameworkElement opener = previousFocus as FrameworkElement;
+            if (opener != null && opener.IsVisible && opener.IsEnabled) Keyboard.Focus(opener);
+            else if (page == "Sites") Button("AddSite").Focus();
+            else Get<RadioButton>("Nav" + page).Focus();
             previousFocus = null;
         }
 
