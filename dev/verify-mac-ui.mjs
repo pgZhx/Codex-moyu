@@ -8,6 +8,7 @@ import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { ROOT, atomicJson, readJson } from '../src/config.mjs';
 import { privateRuntime, registerApp } from '../test/fixtures.mjs';
+import { panelMarkup } from './panel-markup.mjs';
 
 const flags = new Set(process.argv.slice(2));
 for (const flag of flags) {
@@ -25,31 +26,8 @@ try {
   throw new Error('预览工具未安装。请按 dev/README.md 准备 Playwright 和 WebKit。');
 }
 
-async function markup() {
-  // Same assets as MoyuMac.swift, with no network or local font installation.
-  const encode = async file => (await readFile(path.join(ROOT, file))).toString('base64');
-  let css = '';
-  const fonts = [
-    ['MoyuSerif-Regular.ttf', 'Moyu Serif', '100 549'],
-    ['MoyuSerif-Bold.ttf', 'Moyu Serif', '550 900'],
-  ];
-  if (flags.has('--with-anthropic')) fonts.push(['AnthropicSerif.ttf', 'Moyu Anthropic', '300 800']);
-  for (const [file, family, weight] of fonts) {
-    const bytes = await encode('fonts/' + file);
-    css += `@font-face{font-family:'${family}';font-weight:${weight};font-display:swap;` +
-      `src:url(data:font/ttf;base64,${bytes}) format('truetype')}\n`;
-  }
-  for (const [file, name] of [['fish.png','poster'], ['tide.png','day'], ['tide-night.png','night'],
-    ['studio.png','silk'], ['studio-night.png','dusk']]) {
-    css += `:root{--${name}:url(data:image/png;base64,${await encode('art/' + file)})}`;
-  }
-  const template = await readFile(path.join(ROOT, 'scripts/MacPanel.html'), 'utf8');
-  return template.replace('/*BUNDLED_FONTS*/', css).replace('/*SWIM_PNG*/', await encode('art/swim.png'))
-    .replace('/*INITIAL_APPEARANCE*/', preview ? 'system' : 'light');
-}
-
 async function run() {
-  const html = await markup();
+  const html = await panelMarkup({ withAnthropic: flags.has('--with-anthropic'), initial: preview ? 'system' : 'light' });
   await mkdir(local, { recursive: true });
   const base = await realpath(local);
   const dir = await mkdtemp(path.join(base, 'webkit-preview-'));

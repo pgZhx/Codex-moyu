@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; font-src data:; frame-src 'self' about:; base-uri 'none'; form-action 'none'">
+<title>Codex Moyu · 离线试用</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+body{display:grid;place-items:center;background:radial-gradient(ellipse 68% 57% at 82% 6%,#f4d4b880,transparent),
+  radial-gradient(ellipse 48% 55% at 24% 86%,#eed1ba85,transparent),#faf9f5;color:#675d53;
+  font:500 14px/1.65 Georgia,'Noto Serif SC',SimSun,serif}
+body.dark{background:radial-gradient(ellipse at top right,#593424,transparent 68%),#211f1c;color:#e4cdbc}
+main{position:relative;max-width:100vw}
+section{overflow:hidden;border-radius:22px;box-shadow:0 16px 58px #521e072a,0 2px 10px #521e0717}
+iframe{background:transparent;border:0;display:block;transform-origin:top left}
+p{margin:18px 0 0;text-align:center;text-wrap:balance;letter-spacing:.04em}
+@media(max-height:675px){p{display:none}}
+@media(max-width:535px){p{font-size:12px;letter-spacing:0}section{border-radius:12px}}
+</style>
+</head>
+<body>
+<main>
+  <section><iframe title="Codex Moyu 离线试用" sandbox="allow-scripts allow-forms"></iframe></section>
+  <p>轻按开关，或沿着轨道拖动。刷新页面即可重置演示数据。</p>
+</main>
+<script>
+// Scale the whole preview, keeping hit testing in native panel coordinates.
+const frame = document.querySelector('iframe'), shell = document.querySelector('section');
+const embedded = window.parent !== window;
+if (embedded) {
+  document.querySelector('p').hidden = true;
+  shell.style.cssText = 'border-radius:0;box-shadow:none';
+}
+function resize() {
+  const w = innerWidth, h = innerHeight, narrow = w < 760 || h < 540;
+  const width = narrow ? 710 : 928, height = narrow ? 480 : 630;
+  const gapX = embedded ? 0 : w < 540 ? 12 : 30;
+  const gapY = embedded ? 0 : h > 675 ? 76 : 16;
+  const scale = Math.max(.01, Math.min(1, (w - gapX) / width, (h - gapY) / height));
+  frame.width = width;
+  frame.height = height;
+  frame.style.transform = 'scale(' + scale + ')';
+  shell.style.width = width * scale + 'px';
+  shell.style.height = height * scale + 'px';
+  shell.parentElement.style.width = width * scale + 'px';
+}
+resize();
+window.addEventListener('resize', resize);
+window.addEventListener('message', event => {
+  if (!['moyu:dark', 'moyu:light'].includes(event.data)) return;
+  if (event.source === frame.contentWindow) {
+    document.body.classList.toggle('dark', event.data === 'moyu:dark');
+    if (embedded) window.parent.postMessage(event.data, '*');
+  } else if (embedded && event.source === window.parent) {
+    frame.contentWindow.postMessage(event.data, '*');
+  }
+});
+const panel = /*PANEL_JSON*/;
+frame.srcdoc = location.hash === '#dark'
+  ? panel.replace('data-appearance="light"', 'data-appearance="dark"') : panel;
+</script>
+</body>
+</html>
