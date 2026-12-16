@@ -43,6 +43,7 @@ namespace CodexMoyu
             view.AddHandler(Mouse.PreviewMouseUpEvent, new MouseButtonEventHandler(Release), true);
             view.AddHandler(Mouse.LostMouseCaptureEvent, new MouseEventHandler(delegate(object sender, MouseEventArgs e) {
                 if (grip != null && e.OriginalSource == grip && !grip.IsMouseCaptured) EndScrub(null);
+                if (heldSwitch != null && e.OriginalSource == Part(heldSwitch, "Lens")) EndSwitch(null);
             }), true);
             view.AddHandler(Keyboard.PreviewKeyDownEvent, new KeyEventHandler(delegate(object sender, KeyEventArgs e) {
                 if (e.Key == Key.Space && !e.IsRepeat) Press(Host(e.OriginalSource));
@@ -52,7 +53,7 @@ namespace CodexMoyu
             }), true);
             view.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(AnimateSwitch), true);
             view.MouseLeave += delegate { ClearEdges(); Track(null, new Point(464, 325), new Point()); };
-            view.Deactivated += delegate { RestGlass(); };
+            view.Deactivated += delegate { EndSwitch(null); RestGlass(); };
         }
 
         // A narrow rim samples only the painted studio, never application text.
@@ -190,10 +191,133 @@ namespace CodexMoyu
         private TransformGroup stretching;
         private bool verticalGrip;
 
+        // A switch follows the pointer without changing the draft until release.
+        // The fixed travel is the 52-point rail less a 26-point cap and two
+        // 3-point insets. Sample the rail alone, never the thumb or text.
+        private const double Travel = 20;
+        private CheckBox heldSwitch;
+        private Point switchStart;
+        private double switchDelta;
+        private bool switchDragged;
+
+        private static void LensFace(CheckBox button, bool lifted, bool animate)
+        {
+            var cap = Part(button, "Cap") as Border;
+            var bend = Part(button, "Bend") as Border;
+            var track = Part(button, "Track");
+            if (track != null)
+            {
+                var previous = track.RenderTransform as ScaleTransform;
+                var next = new ScaleTransform(1, lifted ? .69 : 1);
+                track.RenderTransform = next;
+                if (animate) Ease(next, ScaleTransform.ScaleYProperty, previous == null ? 1 : previous.ScaleY, next.ScaleY, 175);
+            }
+            if (cap == null || bend == null) return;
+            double opacity = cap.Opacity, old = bend.Opacity;
+            cap.Opacity = lifted ? .12 : 1;
+            bend.Opacity = lifted ? .53 : 0;
+            if (animate)
+            {
+                Ease(cap, UIElement.OpacityProperty, opacity, lifted ? .12 : 1, lifted ? 134 : 234);
+                Ease(bend, UIElement.OpacityProperty, old, lifted ? .53 : 0, lifted ? 110 : 212);
+            }
+            else
+            {
+                cap.BeginAnimation(UIElement.OpacityProperty, null);
+                bend.BeginAnimation(UIElement.OpacityProperty, null);
+            }
+        }
+
+        private void PullThumb(CheckBox button, double delta, bool start)
+        {
+            var thumb = Part(button, "Thumb");
+            var bend = Part(button, "Bend") as Border;
+            var track = Part(button, "Track");
+            if (thumb == null || track == null || bend == null) return;
+            var transform = thumb.RenderTransform as TransformGroup;
+            if (start || transform == null)
+            {
+                var scale = new ScaleTransform(Animate ? 1.34 : 1, Animate ? 1.51 : 1);
+                var previous = transform == null ? new ScaleTransform() : (ScaleTransform)transform.Children[0];
+                transform = new TransformGroup();
+                transform.Children.Add(scale);
+                transform.Children.Add(new TranslateTransform());
+                thumb.RenderTransform = transform;
+                if (Animate)
+                {
+                    Spring(scale, ScaleTransform.ScaleXProperty, previous.ScaleX, 1.39, 1.34, 246);
+                    Spring(scale, ScaleTransform.ScaleYProperty, previous.ScaleY, 1.59, 1.51, 246);
+                }
+                LensFace(button, ClearGlass && Animate, Animate);
+            }
+            ((TranslateTransform)transform.Children[1]).X = delta;
+            if (!ClearGlass || !Animate) return;
+            VisualBrush magnify = bend.Background as VisualBrush;
+            if (magnify == null)
+            {
+                magnify = new VisualBrush(track) { AutoLayoutContent = false, ViewboxUnits = BrushMappingMode.Absolute };
+                bend.Background = magnify;
+            }
+            double cx = (button.IsChecked == true ? 36 : 16) + delta;
+            magnify.Viewbox = new Rect(cx - 14.5, -8, 29, 44);
+        }
+
+        internal void HoldSwitch(CheckBox toggle, Point p)
+        {
+            heldSwitch = toggle;
+            switchStart = p;
+            switchDelta = 0;
+            switchDragged = false;
+            Press(toggle);
+        }
+
+        internal void DragSwitch(Point p)
+        {
+            if (heldSwitch == null) return;
+            double dx = p.X - switchStart.X;
+            if (!switchDragged && Math.Abs(dx) < SystemParameters.MinimumHorizontalDragDistance) return;
+            switchDragged = true;
+            double offset = heldSwitch.IsChecked == true ? Travel : 0;
+            switchDelta = Math.Max(-offset, Math.Min(Travel - offset, dx));
+            PullThumb(heldSwitch, switchDelta, false);
+        }
+
+        internal void EndSwitch(Point? at)
+        {
+            var toggle = heldSwitch;
+            if (toggle == null) return;
+            if (at.HasValue) DragSwitch(at.Value);
+            heldSwitch = null;
+            var lens = Part(toggle, "Lens");
+            if (lens != null && lens.IsMouseCaptured) lens.ReleaseMouseCapture();
+            bool wasOn = toggle.IsChecked == true;
+            bool next = switchDragged ? (wasOn ? Travel : 0) + switchDelta >= Travel / 2 : !wasOn;
+            bool change = at.HasValue && toggle.IsEnabled && toggle.IsVisible &&
+                new Rect(toggle.RenderSize).Contains(at.Value) && next != wasOn;
+            Press(null);
+            if (change)
+            {
+                toggle.IsChecked = next;
+                toggle.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            }
+        }
+
         private void Touch(object sender, MouseButtonEventArgs e)
         {
             if (e.ChangedButton != MouseButton.Left) return;
             ButtonBase button = Host(e.OriginalSource);
+            var toggle = button as CheckBox;
+            if (toggle != null && toggle.IsEnabled && heldSwitch == null)
+            {
+                var lens = Part(toggle, "Lens");
+                if (lens != null && lens.CaptureMouse())
+                {
+                    toggle.Focus();
+                    HoldSwitch(toggle, e.GetPosition(toggle));
+                    e.Handled = true;
+                    return;
+                }
+            }
             Press(button);
             RadioButton radio = button as RadioButton;
             if (radio == null || !radio.IsEnabled || !(radio.Parent is StackPanel)) return;
@@ -246,6 +370,12 @@ namespace CodexMoyu
         private void Release(object sender, MouseButtonEventArgs e)
         {
             if (e.ChangedButton != MouseButton.Left) return;
+            if (heldSwitch != null)
+            {
+                EndSwitch(e.GetPosition(heldSwitch));
+                e.Handled = true;
+                return;
+            }
             Press(null);
             if (grip == null) return;
             if (stretching != null) e.Handled = true;
@@ -293,6 +423,12 @@ namespace CodexMoyu
 
         private void FollowPointer(object sender, MouseEventArgs e)
         {
+            if (heldSwitch != null && e.LeftButton == MouseButtonState.Pressed)
+            {
+                DragSwitch(e.GetPosition(heldSwitch));
+                e.Handled = true;
+                return;
+            }
             if (grip != null && e.LeftButton == MouseButtonState.Pressed) Scrub(e);
             if (!Animate || !ClearGlass || !view.IsActive) return;
             // Coalesce high-polling-rate mice into one optical update per
@@ -397,7 +533,7 @@ namespace CodexMoyu
             if (highlight != null) highlight.Opacity = 0;
             highlight = null;
             hovering = null;
-            Press(null);
+            if (heldSwitch == null) Press(null);
         }
 
         // Retarget running springs from their current presentation value. A
@@ -425,7 +561,13 @@ namespace CodexMoyu
         {
             if (button == pressed) return;
             FrameworkElement old = Part(pressed, "Lens");
-            if (old != null)
+            if (old != null && pressed is CheckBox)
+            {
+                LensFace((CheckBox)pressed, false, Animate);
+                var thumb = Part(pressed, "Thumb");
+                if (thumb != null) Slide(thumb, true, 0, Animate, true);
+            }
+            else if (old != null)
             {
                 ScaleTransform scale = old.RenderTransform as ScaleTransform;
                 if (scale != null)
@@ -441,14 +583,15 @@ namespace CodexMoyu
                 }
             }
             pressed = null;
-            if (button == null || !button.IsEnabled || !Animate) return;
+            if (button == null || !button.IsEnabled || (!Animate && !(button is CheckBox))) return;
             FrameworkElement body = Part(button, "Lens");
             if (body == null) return;
             pressed = button;
+            if (button is CheckBox) { PullThumb((CheckBox)button, 0, true); return; }
             bool primary = Object.Equals(button.Tag, "Primary");
             double amount = Math.Min(.085, (primary ? 5.2 : 3.6) / Math.Max(32, button.ActualWidth));
             ScaleTransform before = body.RenderTransform as ScaleTransform;
-            ScaleTransform squeeze = new ScaleTransform(1 - amount, primary ? .90 : button is CheckBox ? 1.09 : .936);
+            ScaleTransform squeeze = new ScaleTransform(1 - amount, primary ? .90 : .936);
             body.RenderTransform = squeeze;
             Ease(squeeze, ScaleTransform.ScaleXProperty, before == null ? 1 : before.ScaleX, squeeze.ScaleX, 95);
             Ease(squeeze, ScaleTransform.ScaleYProperty, before == null ? 1 : before.ScaleY, squeeze.ScaleY, 100);
@@ -550,7 +693,7 @@ namespace CodexMoyu
             CheckBox toggle = args.OriginalSource as CheckBox;
             if (toggle == null) return;
             FrameworkElement thumb = Part(toggle, "Thumb");
-            if (thumb != null) Slide(thumb, true, toggle.IsChecked == true ? -20 : 20, Animate, true);
+            if (thumb != null) Slide(thumb, true, toggle.IsChecked == true ? -Travel : Travel, Animate, true);
             if (!Animate) RestGlass();
         }
 

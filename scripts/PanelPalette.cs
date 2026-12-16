@@ -134,6 +134,9 @@ namespace CodexMoyu
             res["PillGlass"] = solid ? res["Selection"] : dark
                 ? Gradient(.16, 1, "#BA945E44", "#E054392C", "#CB70452F")
                 : Gradient(.16, 1, "#EDFFE8D6", "#DCF0CEB9", "#DCFFE2CD");
+            res["SwitchGlass"] = solid ? res["Thumb"] : dark
+                ? Gradient(.16, 1, "#B2FFE5CD", "#1AF9CBD5", "#24FFDDB3", "#95FFF3DD")
+                : Gradient(.16, 1, "#E5FFFFFF", "#36FFFFFF", "#26FFF8F0", "#ACFFFFFF");
             res["ButtonGlass"] = solid ? res["Paper"] : dark
                 ? Gradient(.17, 1, "#F5544C44", "#D8393531", "#C4463D36")
                 : Gradient(.17, 1, "#FCFFFFFF", "#DDFFFDF8", "#CBFFFBF4");

@@ -15,7 +15,7 @@ namespace CodexMoyu
     internal sealed partial class ControlPanel
     {
         private Settings draft;
-        private string revision;
+        private string revision, savedValues;
         private bool loading;
         private readonly Stack<KeyValuePair<int, Site>> removed = new Stack<KeyValuePair<int, Site>>();
         private readonly Dictionary<string, Button> presets = new Dictionary<string, Button>();
@@ -86,10 +86,22 @@ namespace CodexMoyu
                 Get<RadioButton>("FocusNever").IsChecked == true ? "暂停并收起，不主动切换前台应用。" : "只在专用 Edge 位于前台时返回。");
         }
 
+        // A drag that returns to its starting point (or a remove followed by
+        // undo) should not leave the Save button or close warning activated.
+        private string EditorValues()
+        {
+            return new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(new object[] {
+                Get<TextBox>("DelaySeconds").Text, Get<TextBox>("LimitMinutes").Text,
+                Get<CheckBox>("Resume").IsChecked, Get<CheckBox>("Motion").IsChecked,
+                Get<RadioButton>("ModeRotate").IsChecked, Get<RadioButton>("ModeRandom").IsChecked,
+                Get<RadioButton>("FocusAlways").IsChecked, Get<RadioButton>("FocusNever").IsChecked, draft.sites
+            });
+        }
+
         private void Changed()
         {
             if (loading || draft == null) return;
-            MarkDirty(true);
+            MarkDirty(EditorValues() != savedValues);
         }
 
         private void MarkDirty(bool value)
@@ -132,6 +144,7 @@ namespace CodexMoyu
                 Get<RadioButton>(draft.focusMode == "always" ? "FocusAlways" : draft.focusMode == "never" ? "FocusNever" : "FocusSmart").IsChecked = true;
                 Hints();
                 RenderSites();
+                savedValues = EditorValues();
                 MarkDirty(false);
             }
             finally { loading = false; }

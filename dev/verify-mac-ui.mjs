@@ -183,6 +183,27 @@ async function exerciseGlass(page, click, capture) {
   await page.waitForSelector('.segment');
   await settled();
   await aligned('nav', at('nav:prefs') + '[aria-current=true]');
+  const [sx,sy] = await point(at('resume'));
+  async function switchDrag(to, cancel=false) {
+    await page.mouse.move(sx+10,sy);
+    await page.mouse.down();
+    await page.mouse.move(sx+to,sy,{ steps: 7 });
+    await page.waitForSelector('.toggle.dragging');
+    assert.equal(await page.locator(at('resume')).getAttribute('aria-checked'),'true');
+    if(cancel) {
+      await capture('switch-lift');
+      await page.keyboard.press('Escape');
+    }
+    await page.mouse.up();
+    await settled();
+  }
+  await switchDrag(-4,true);
+  await switchDrag(-40);
+  assert.equal(await page.locator('#save').isDisabled(),true);
+  await switchDrag(-11);
+  assert.equal(await page.locator(at('resume')).getAttribute('aria-checked'),'false');
+  await click('resume');
+  assert.equal(await page.locator('#save').isDisabled(),true);
   const all = at('pick:siteMode:all'), random = at('pick:siteMode:random');
   await drag(all, random, true);
   await settled();

@@ -140,6 +140,7 @@ namespace CodexMoyu
 
         private void OnKey(object sender, KeyEventArgs args)
         {
+            if (args.Key == Key.Escape && heldSwitch != null) { EndSwitch(null); args.Handled = true; return; }
             if (args.Key == Key.Escape && stretching != null) { EndScrub(null); args.Handled = true; return; }
             if (dialog)
             {

@@ -138,15 +138,27 @@ strong,h1,h2,h3,button{font-weight:600}
 .site .row{gap:2px}
 .site .icon{color:var(--muted)}
 .site .danger{color:var(--alert)}
-.toggle{border-radius:18px;width:46px;height:26px;flex:none;padding:0;background:var(--track);border:none;
-  box-shadow:inset 0 1px 2px #5f351e4a,inset 0 -1px 1px #fff5;transition:background-color .18s ease-out,transform .25s var(--spring);--glow:#fff5}
-.toggle:after{position:absolute;content:"";background:var(--thumb);width:20px;height:20px;left:3px;top:3px;
-  border-radius:15px;transition:transform .28s var(--spring);box-shadow:var(--rim),0 1px 4px #2f150c4a}
-.toggle[aria-checked=true]{background:var(--clay)}
-.toggle[aria-checked=true]:after{transform:translateX(20px)}
-.toggle:active:enabled{transform:scale(.96,1.09)}
-.toggle:active:after{transform:translateX(2px) scale(1.35,.93)}
-.toggle[aria-checked=true]:active:after{transform:translateX(18px) scale(1.35,.93)}
+.toggle{--end:0px;position:relative;display:block;width:52px;height:28px;flex:none;padding:0;border:0;
+  background:none;box-shadow:none;touch-action:none;overflow:visible}
+.toggle[aria-checked=true]{--end:20px}
+.toggle:before,.toggle:after{content:"";position:absolute;pointer-events:none;inset:0;opacity:1;border-radius:20px}
+.toggle:before{background:var(--track);box-shadow:inset 0 1px 3px #5d3b2036;
+  transition:transform .18s ease-out,background-color .21s}
+.toggle[aria-checked=true]:before{background:var(--primary)}
+.toggle:after{width:26px;height:22px;left:3px;top:3px;box-sizing:border-box;background:var(--thumb);
+  transform:translateX(var(--dx,var(--end)));transition:transform .3s var(--spring),background-color .18s,box-shadow .22s;
+  box-shadow:inset 0 1px 1px #fff9,0 1px 4px #2f150c44}
+.toggle:active:enabled{transform:none}
+.toggle.dragging{cursor:grabbing}
+.toggle.dragging:after{transition:none}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.no-motion) .toggle:is(:active,.dragging):enabled:before{transform:scaleY(.69);opacity:1}
+  html:not(.no-motion) .toggle:is(:active,.dragging):enabled:after{
+    transform:translateX(var(--dx,var(--end))) scale(1.34,1.51);opacity:1;
+    background:linear-gradient(#fff9,#fff2 32%,#fff2 65%,#fff9);
+    box-shadow:inset 1px 1px 1px #fff,inset -1px -1px 1px #fffe,inset 0 0 3px #7f3c1340,0 4px 7px #a253282c;
+    -webkit-backdrop-filter:saturate(1.5) blur(.7px);backdrop-filter:saturate(1.5) blur(.7px)}
+}
 #edit{padding-top:14px}
 .options{padding:0 22px;margin-bottom:16px}
 .options:last-child{margin-bottom:0}
@@ -196,7 +208,7 @@ button:not(.toggle):not(.runner):not(nav button):not(.stats button):after{
 aside:hover:before,.card:not(button):hover:before,dialog[open]:hover:before,.segment:hover:before,.hero:hover:before,
 button:enabled:hover:not(.toggle):not(nav button):not(.stats button):after{opacity:.83}
 button.primary:hover:enabled:after{opacity:.55}
-button:enabled:active:before{opacity:.88;transform:scale(.97,.92)}
+button:not(.toggle):enabled:active:before{opacity:.88;transform:scale(.97,.92)}
 button:enabled:active:after{opacity:.95}
 button.link,.icon,.site button.name{--reach:42px}
 nav,.segment{touch-action:none}
@@ -263,7 +275,10 @@ nav.dragging button,.segment.dragging button{cursor:grabbing}
   :root{--rail:var(--side);--frost:var(--surface);--lens:var(--surface);--sheet:var(--surface);--edge:var(--muted);
     --low:var(--muted);--primary:var(--clay);--chosen:var(--selected);--segment:var(--paper);--rim:inset 0 0 transparent}
   body:has(dialog[open])>aside,body:has(dialog[open])>main{filter:none}
-  #studio,.tide,.drops,button:before,button:not(.toggle):not(nav button):not(.stats button):after,
+  html:not(.no-motion) .toggle:is(:active,.dragging):enabled:after{
+    transform:translateX(var(--dx,var(--end)));background:var(--thumb);-webkit-backdrop-filter:none;backdrop-filter:none}
+  html:not(.no-motion) .toggle:is(:active,.dragging):enabled:before{transform:none}
+  #studio,.tide,.drops,button:not(.toggle):before,button:not(.toggle):not(nav button):not(.stats button):after,
   aside:before,.card:not(button):before,dialog:before,.segment:before,.hero:before{display:none}
   aside,.card,dialog,.hero,.runner,#refresh,dialog::backdrop{-webkit-backdrop-filter:none;backdrop-filter:none}
 }
@@ -379,8 +394,11 @@ function feedback(message='',error=false) {
   $('#feedback').className=error || (!message && state?.warning) ? 'danger' : 'muted';
   feedbackTimer=message ? setTimeout(()=>feedback(),error?13000:6500) : null;
 }
+let savedValues;
 function changed(flag=true) {
-  dirty=flag;
+  const current=JSON.stringify(draft.settings);
+  if(!flag)savedValues=current;
+  dirty=flag&&savedValues!==current;
   if(!dirty)removed.length=0;
   motionPreference();
   $('#pending').hidden=!dirty;
@@ -432,7 +450,10 @@ async function act(fn) {
 async function navigate(next) {
   if(!pages[next])return;
   const direction=Math.sign(Object.keys(pages).indexOf(next)-Object.keys(pages).indexOf(page));
-  if((next==='prefs'||next==='sites')&&!dirty)draft=await call('settings');
+  if((next==='prefs'||next==='sites')&&!dirty){
+    draft=await call('settings');
+    changed(false);
+  }
   if(next==='events')events=(await call('activity')).events;
   page=next;
   $('#page').scrollTop=0;
@@ -792,6 +813,36 @@ solid.addEventListener('change',clearLight);
 // Pointer capture keeps a travelling capsule attached during a drag. No
 // selection or draft changes until the pointer is released inside the track.
 let scrub=null, swallow=false;
+// Let the original button deliver a click or a Space activation. A drag
+// captures only after the threshold and changes the draft once on release.
+let switchGrab=null;
+function moveSwitch(event){
+  if(switchGrab?.id!==event.pointerId)return;
+  const {button,id,x,on}=switchGrab;
+  const dx=event.clientX-x;
+  if(!switchGrab.moved){
+    if(Math.abs(dx)<4)return;
+    button.setPointerCapture(id);
+    button.classList.add('dragging');
+    switchGrab.moved=true;
+  }
+  switchGrab.offset=Math.min(20,Math.max(0,(on?20:0)+dx));
+  button.style.setProperty('--dx',switchGrab.offset+'px');
+}
+function releaseSwitch(event){
+  if(!switchGrab)return;
+  const {id,button,moved,offset,on}=switchGrab;
+  switchGrab=null;
+  if(!moved&&event)return;
+  swallow=true;
+  button.classList.remove('dragging');
+  button.style.removeProperty('--dx');
+  if(button.hasPointerCapture(id))button.releasePointerCapture(id);
+  if(!event||!button.isConnected||button.disabled||busy)return;
+  const r=button.getBoundingClientRect();
+  if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)return;
+  if((offset>=10)!==on)dispatch(button.dataset.action).catch(error=>feedback(error.message,true));
+}
 function endScrub(event){
   if(!scrub)return;
   const {id,button,group,dragging}=scrub;
@@ -816,12 +867,18 @@ function endScrub(event){
 document.addEventListener('pointerdown',event=>{
   if(!event.isPrimary||event.button!==0)return;
   swallow=false;
+  const toggle=event.target.closest('.toggle:enabled');
+  if(toggle&&!busy&&!$('#dialog').open){
+    switchGrab={button:toggle,id:event.pointerId,x:event.clientX,on:toggle.getAttribute('aria-checked')==='true'};
+    return;
+  }
   const button=event.target.closest('nav button,.segment button');
   if(!button||button.disabled||busy||$('#dialog').open)return;
   const group=button.parentElement;
   scrub={id:event.pointerId,button,group,startX:event.clientX,startY:event.clientY,dragging:false};
 });
 document.addEventListener('pointermove',event=>{
+  if(switchGrab?.id===event.pointerId){moveSwitch(event);return}
   if(scrub?.id!==event.pointerId)return;
   const {id,button,group,startX,startY}=scrub;
   const lens=group.querySelector('.runner');
@@ -840,12 +897,17 @@ document.addEventListener('pointermove',event=>{
   const stretch=flows()?(vertical?' scale(.96,1.17)':' scale(1.10,.94)'):'';
   lens.style.transform=(vertical?'translateY(':'translateX(')+offset+'px)'+stretch;
 });
-document.addEventListener('pointerup',event=>{if(scrub?.id===event.pointerId)endScrub(event)});
+document.addEventListener('pointerup',event=>{
+  if(switchGrab?.id===event.pointerId)releaseSwitch(event);
+  if(scrub?.id===event.pointerId)endScrub(event);
+});
 for(const reason of ['pointercancel','lostpointercapture'])document.addEventListener(reason,event=>{
+  if(switchGrab?.id===event.pointerId)releaseSwitch();
   if(scrub?.id===event.pointerId)endScrub();
 });
-window.addEventListener('blur',()=>endScrub());
+window.addEventListener('blur',()=>{releaseSwitch();endScrub()});
 document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&switchGrab){event.preventDefault();releaseSwitch();return}
   if(event.key==='Escape'&&scrub){event.preventDefault();endScrub();return}
   if(event.metaKey||event.ctrlKey||event.altKey||busy)return;
   const target=event.target.closest('nav button,.segment button');

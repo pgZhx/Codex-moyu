@@ -63,9 +63,10 @@
             <Grid Name="Lens" RenderTransformOrigin=".5,.5">
               <Border Name="Base" Background="{TemplateBinding Background}" CornerRadius="23" Effect="{StaticResource Lift}"
                       BorderThickness="{TemplateBinding BorderThickness}" BorderBrush="{TemplateBinding BorderBrush}"/>
-              <Border Name="Gloss" Background="{StaticResource Gleam}" Margin="1" CornerRadius="22" Opacity=".5"/>
+              <Border Name="Gloss" Background="{StaticResource Gleam}" Margin="1" CornerRadius="22" Opacity=".45"/>
               <Border Name="Over" Background="{DynamicResource Shade}" CornerRadius="23" Opacity="0"/>
               <Border Name="Spot" CornerRadius="23" Opacity="0" IsHitTestVisible="False"/>
+              <Border Name="Pulse" CornerRadius="23" Opacity="0" IsHitTestVisible="False"/>
               <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                 VerticalAlignment="Center" Margin="{TemplateBinding Padding}" RecognizesAccessKey="True"/>
               <Border Name="Ring" CornerRadius="24" Margin="1" BorderThickness="2" BorderBrush="{DynamicResource FocusRing}" Visibility="Collapsed"/>
@@ -77,6 +78,7 @@
               <Setter TargetName="Base" Property="Effect" Value="{x:Null}"/>
               <Setter TargetName="Over" Property="CornerRadius" Value="16"/>
               <Setter TargetName="Spot" Property="CornerRadius" Value="16"/>
+              <Setter TargetName="Pulse" Property="CornerRadius" Value="16"/>
             </Trigger>
             <Trigger Property="Tag" Value="Tile">
               <Setter TargetName="Base" Property="Effect" Value="{StaticResource Float}"/>
@@ -85,7 +87,7 @@
               <Setter TargetName="Over" Property="Opacity" Value=".065"/>
               <Setter TargetName="Spot" Property="Opacity" Value="1"/>
             </Trigger>
-            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Over" Property="Opacity" Value=".15"/></Trigger>
+            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Over" Property="Opacity" Value=".11"/></Trigger>
             <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="Visibility" Value="Visible"/></Trigger>
             <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".49"/><Setter Property="Cursor" Value="Arrow"/></Trigger>
           </ControlTemplate.Triggers>
@@ -199,21 +201,26 @@
       <Setter.Value>
         <ControlTemplate TargetType="CheckBox">
           <Border x:Name="Ring" BorderThickness="2" BorderBrush="Transparent" Background="Transparent" CornerRadius="20" Padding="2">
-            <Grid Name="Lens" Width="46" Height="26" RenderTransformOrigin=".5,.5">
-              <Border Name="Track" Background="{DynamicResource Track}" CornerRadius="14"/>
-              <Border Background="{StaticResource Gleam}" CornerRadius="14" Opacity=".6"/>
-              <Border Name="Spot" CornerRadius="14" Opacity="0" IsHitTestVisible="False"/>
-              <Border Name="Thumb" Width="20" Height="20" Margin="3,0" CornerRadius="10"
-                      RenderTransformOrigin=".5,.5" HorizontalAlignment="Left" Background="{DynamicResource Thumb}"
-                      BorderThickness="1" BorderBrush="{DynamicResource Rim}" Effect="{StaticResource Lift}">
-                <Border Background="{StaticResource Gleam}" CornerRadius="9"/>
+            <Grid Name="Lens" Width="52" Height="28" RenderTransformOrigin=".5,.5">
+              <Border Name="Track" Background="{DynamicResource Track}" CornerRadius="14" RenderTransformOrigin=".5,.5">
+                <Border Background="{StaticResource Gleam}" CornerRadius="14" Opacity=".35"/>
               </Border>
+              <Border Name="Spot" CornerRadius="14" Opacity="0" IsHitTestVisible="False"/>
+              <!-- Only the cap goes clear during a drag. The track stays put
+                   and its accent remains visible inside the lifted lens. -->
+              <Grid Name="Thumb" Width="26" Height="22" Margin="3,0" HorizontalAlignment="Left"
+                    RenderTransformOrigin=".5,.5" IsHitTestVisible="False" SnapsToDevicePixels="False">
+                <Border CornerRadius="13" Background="{DynamicResource SwitchGlass}" Effect="{StaticResource Lift}"/>
+                <Border Name="Cap" CornerRadius="13" Background="{DynamicResource Thumb}"/>
+                <Border Name="Bend" CornerRadius="13" Opacity="0" Margin=".8"/>
+                <Border CornerRadius="13" BorderThickness="1.1" BorderBrush="{DynamicResource Rim}"/>
+              </Grid>
             </Grid>
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Spot" Property="Opacity" Value="1"/></Trigger>
             <Trigger Property="IsChecked" Value="True">
-              <Setter TargetName="Track" Property="Background" Value="{DynamicResource Clay}"/>
+              <Setter TargetName="Track" Property="Background" Value="{DynamicResource ClayGlass}"/>
               <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
             </Trigger>
             <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource FocusRing}"/></Trigger>
